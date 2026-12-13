@@ -15,6 +15,10 @@ import ErrorPage from "./components/error/ErrorPage";
 import UserList from "./components/UserList/UserList";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { SavedDiscoursesProvider } from "./contexts/SavedDiscoursesContext";
+import { StudyGroupsProvider } from "./contexts/StudyGroupsContext";
+import AddToGroupDialog from "./components/groups/AddToGroupDialog";
+import Toaster from "./components/groups/Toaster";
+import UsernamePrompt from "./components/groups/UsernamePrompt";
 import { ThemeProvider as MTThemeProvider } from "@material-tailwind/react";
 
 const queryClient = new QueryClient();
@@ -26,24 +30,30 @@ function App() {
         <MTThemeProvider>
           <AuthProvider>
             <SavedDiscoursesProvider>
-              <Routes>
-                {/* auth routes: should redirect to the home if user already authenticated */}
-                <Route element={<ProtectedRoute />}>
-                  <Route path="/welcome" element={<Welcome />} />
-                  <Route path="/signin" element={<Signin showLogin={true} />} />
-                  <Route path="/signup" element={<Signin showLogin={false} />} />
-                  <Route path="/password/reset" element={<Reset />} />
-                  <Route path="/password/newpassword" element={<NewPassword />} />
-                </Route>
+              <StudyGroupsProvider>
+                <Routes>
+                  {/* auth routes: should redirect to the home if user already authenticated */}
+                  <Route element={<ProtectedRoute />}>
+                    <Route path="/welcome" element={<Welcome />} />
+                    <Route path="/signin" element={<Signin showLogin={true} />} />
+                    <Route path="/signup" element={<Signin showLogin={false} />} />
+                    <Route path="/password/reset" element={<Reset />} />
+                    <Route path="/password/newpassword" element={<NewPassword />} />
+                  </Route>
 
-                <Route index element={<Navigate to="/signin" replace />} />
-                <Route element={<PrivateRoute />}>
-                  <Route path="/home" element={<Chatpage />} />
-                </Route>
-                <Route path="/users" element={<UserList />} />
-                <Route path="/blog/:slugId" element={<Blog />} />
-                <Route path="*" element={<ErrorPage />} />
-              </Routes>
+                  <Route index element={<Navigate to="/signin" replace />} />
+                  <Route element={<PrivateRoute />}>
+                    <Route path="/home" element={<Chatpage />} />
+                  </Route>
+                  <Route path="/users" element={<UserList />} />
+                  <Route path="/blog/:slugId" element={<Blog />} />
+                  <Route path="*" element={<ErrorPage />} />
+                </Routes>
+                {/* Study-group dialogs, shared by every page that can add to a group */}
+                <AddToGroupDialog />
+                <UsernamePrompt />
+                <Toaster />
+              </StudyGroupsProvider>
             </SavedDiscoursesProvider>
           </AuthProvider>
         </MTThemeProvider>

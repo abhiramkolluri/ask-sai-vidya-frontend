@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { BsChatLeftDots, BsTrash } from "react-icons/bs";
+import { MdGroupAdd } from "react-icons/md";
 
 export default function Chats({
 	id = "12345",
@@ -8,6 +9,7 @@ export default function Chats({
 	date = "12/12/2021",
 	onChatSelect = () => { },
 	onDeleteChat = () => { },
+	onAddToGroup,
 }) {
 	const [showConfirmation, setShowConfirmation] = useState(false);
 
@@ -43,6 +45,20 @@ export default function Chats({
 						<p className="truncate leading-snug" title={displayTitle}>{displayTitle}</p>
 					</div>
 
+					{onAddToGroup && messageCount > 0 && (
+						<button
+							type="button"
+							onClick={(e) => {
+								e.stopPropagation();
+								onAddToGroup({ id, title: displayTitle });
+							}}
+							className="sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity p-1.5 hover:bg-orange-100 rounded-lg"
+							title="Add to study group"
+							aria-label="Add conversation to a study group"
+						>
+							<MdGroupAdd size={16} className="text-[#BC5B01]" />
+						</button>
+					)}
 					<button
 						onClick={handleDeleteClick}
 						className="opacity-0 group-hover:opacity-100 transition-opacity p-1.5 hover:bg-red-50 rounded-lg"

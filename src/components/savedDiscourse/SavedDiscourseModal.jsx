@@ -1,4 +1,6 @@
 import React from "react";
+import { MdGroupAdd } from "react-icons/md";
+import { useStudyGroups, discoursePayload, splitSavedTitle } from "../../contexts/StudyGroupsContext";
 import { Link } from "react-router-dom";
 import { MdClose, MdOutlineAutoStories } from "react-icons/md";
 import { IoChatbubbleEllipsesOutline } from "react-icons/io5";
@@ -25,6 +27,7 @@ export default function SavedDiscourseModal({
   onClose,
   onRemove,
 }) {
+  const { openAddToGroup } = useStudyGroups();
   if (!discourse) return null;
 
   const highlights = discourse.discourse?.highlights || [];
@@ -156,13 +159,30 @@ export default function SavedDiscourseModal({
               Remove from Saved
             </button>
           )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 sm:py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors order-1 sm:order-2"
-          >
-            Close
-          </button>
+          <div className="flex gap-2 order-1 sm:order-2">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                openAddToGroup({
+                  kind: "discourse",
+                  label: splitSavedTitle(discourse.discourse.title).title,
+                  payload: discoursePayload({ savedId: discourse.id }),
+                });
+              }}
+              className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 text-sm font-medium text-[#BC5B01] bg-white border border-orange-200 rounded-lg hover:bg-orange-50 transition-colors"
+            >
+              <MdGroupAdd size={17} />
+              Add to group
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 sm:flex-none px-4 py-2.5 sm:py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+            >
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>

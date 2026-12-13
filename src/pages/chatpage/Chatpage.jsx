@@ -5,6 +5,7 @@ import ChatBox from "../../components/chatbox/ChatBox";
 import BrowseTab from "../../components/browse/BrowseTab";
 import CollectionsTab from "../../components/collections/CollectionsTab";
 import HowToTab from "../../components/howto/HowToTab";
+import GroupView from "../../components/groups/GroupView";
 import Navbar from "../../components/Navbar";
 import { useAuth } from "../../contexts/AuthContext";
 import { useSavedDiscourses } from "../../contexts/SavedDiscoursesContext";
@@ -22,7 +23,9 @@ const Chatpage = () => {
   // Tab state lives in the URL (?tab=...) so Collections deep links
   // (/home?tab=collections&book=...) and the browser back button work.
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get("tab") || "chat"; // "chat" | "browse" | "collections" | "howto"
+  // "chat" | "browse" | "collections" | "howto" | "groups". Study groups are
+  // reached from the sidebar, not the header pills, so "groups" isn't in navTabs.
+  const activeTab = searchParams.get("tab") || "chat";
   const initialChatCreatedRef = useRef(false);
   const { user } = useAuth();
 
@@ -55,8 +58,9 @@ const Chatpage = () => {
   }, [user, loadSavedDiscourses]);
 
   // Save a discourse - now using context
+  // Returns the saved record so callers can offer "Add to group" next.
   const handleSaveDiscourse = async (discourseData, questionContext) => {
-    await saveDiscourse(discourseData, questionContext);
+    return saveDiscourse(discourseData, questionContext);
   };
 
   // Unsave a discourse - now using context  
@@ -570,6 +574,11 @@ const Chatpage = () => {
         {activeTab === "browse" && (
           <div className="flex-grow overflow-hidden pt-[4.5rem] sm:pt-16">
             <BrowseTab />
+          </div>
+        )}
+        {activeTab === "groups" && (
+          <div className="flex-grow overflow-hidden pt-[4.5rem] sm:pt-16">
+            <GroupView />
           </div>
         )}
         {activeTab === "howto" && (

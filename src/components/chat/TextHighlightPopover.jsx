@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MdHighlight, MdOutlineComment, MdClose } from 'react-icons/md';
+import { MdHighlight, MdOutlineComment, MdClose, MdGroupAdd } from 'react-icons/md';
 
-function ActionButtons({ onHighlight, onComment, className = '' }) {
+function ActionButtons({ onHighlight, onComment, onAddToGroup, className = '' }) {
   return (
     <div className={`flex items-center gap-1 p-1 ${className}`}>
       <button
@@ -25,6 +25,21 @@ function ActionButtons({ onHighlight, onComment, className = '' }) {
         <MdOutlineComment size={18} className="text-orange-600" />
         <span className="text-sm text-gray-700 font-medium">Comment</span>
       </button>
+
+      {onAddToGroup && (
+        <>
+          <div className="w-px h-6 bg-gray-300" />
+          <button
+            type="button"
+            onClick={onAddToGroup}
+            className="flex flex-1 lg:flex-none items-center justify-center gap-2 px-3 py-2.5 hover:bg-orange-50 rounded-lg transition-colors"
+            title="Add this passage to a study group"
+          >
+            <MdGroupAdd size={18} className="text-[#BC5B01]" />
+            <span className="text-sm text-gray-700 font-medium whitespace-nowrap">To group</span>
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -113,6 +128,9 @@ export default function TextHighlightPopover({
   showCommentInput = false,
   initialComment = '',
   selectedTextPreview = '',
+  // Optional: (passage) => void. Adds a "To group" action that copies the
+  // selected passage (as a highlight) into a study group.
+  onAddToGroup,
 }) {
   const [comment, setComment] = useState(initialComment);
   const [isCommentMode, setIsCommentMode] = useState(showCommentInput);
@@ -242,6 +260,17 @@ export default function TextHighlightPopover({
     }
   };
 
+  const handleAddToGroupClick = () => {
+    const live = window.getSelection()?.toString()?.trim() || "";
+    const passage = passageSnapshotRef.current || selectedTextPreview || live;
+    if (!passage?.trim()) {
+      setSaveError("No text selected. Drag the handles to select a passage first.");
+      return;
+    }
+    onAddToGroup(passage);
+    onClose();
+  };
+
   const handleCancel = () => {
     setComment('');
     setIsCommentMode(false);
@@ -313,6 +342,7 @@ export default function TextHighlightPopover({
               <ActionButtons
                 onHighlight={handleHighlightClick}
                 onComment={handleCommentButtonClick}
+                onAddToGroup={onAddToGroup ? handleAddToGroupClick : undefined}
                 className="px-3 pb-4"
               />
             </>
@@ -354,6 +384,7 @@ export default function TextHighlightPopover({
               <ActionButtons
                 onHighlight={handleHighlightClick}
                 onComment={handleCommentButtonClick}
+                onAddToGroup={onAddToGroup ? handleAddToGroupClick : undefined}
               />
             ) : (
               <CommentForm

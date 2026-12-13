@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { MdClose, MdOutlineAutoStories, MdOutlineHighlight } from "react-icons/md";
+import { MdClose, MdOutlineAutoStories, MdOutlineHighlight, MdGroupAdd, MdEdit } from "react-icons/md";
 import { IoChatbubbleEllipsesOutline, IoChevronDown } from "react-icons/io5";
 import {
   getHighlightPreviewText,
@@ -18,7 +18,14 @@ export function HighlightCard({
   onRemoveHighlight,
   variant = "highlight",
   readOnly = false,
+  // Optional. Shows a "copy to study group" action on the card.
+  onAddToGroup,
+  // Optional. Enables editing the comment in place: (highlight, text) => Promise<bool>.
+  onEditComment,
 }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const isActive = activeHighlightId === highlight.id;
   const preview = getHighlightPreviewText(highlight, PREVIEW_LENGTH);
   const commentText = typeof highlight.comment === "string" ? highlight.comment.trim() : "";
@@ -39,12 +46,46 @@ export function HighlightCard({
         <div className="flex-1 min-w-0">
           {variant === "comment" ? (
             <>
-              <p
-                className="text-[15px] text-gray-800 leading-relaxed break-words mb-2"
-                style={{ fontFamily: "'EB Garamond', serif" }}
-              >
-                {commentText}
-              </p>
+              {editing ? (
+                <div className="mb-2" onClick={(e) => e.stopPropagation()}>
+                  <textarea
+                    autoFocus
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    rows={3}
+                    className="w-full resize-none rounded-md border border-orange-200 p-2 text-[14px] outline-none focus:ring-2 focus:ring-orange-100"
+                  />
+                  <div className="mt-1.5 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditing(false)}
+                      className="px-2.5 py-1 text-[12px] text-gray-600 rounded hover:bg-gray-100"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!draft.trim() || savingEdit}
+                      onClick={async () => {
+                        setSavingEdit(true);
+                        const ok = await onEditComment(highlight, draft.trim());
+                        setSavingEdit(false);
+                        if (ok !== false) setEditing(false);
+                      }}
+                      className="px-2.5 py-1 text-[12px] font-semibold text-white bg-[#BC5B01] rounded hover:bg-orange-600 disabled:opacity-50"
+                    >
+                      {savingEdit ? "Saving…" : "Save"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p
+                  className="text-[15px] text-gray-800 leading-relaxed break-words mb-2"
+                  style={{ fontFamily: "'EB Garamond', serif" }}
+                >
+                  {commentText}
+                </p>
+              )}
               {preview ? (
                 <blockquote className="border-l-2 border-orange-300 pl-2.5 py-0.5">
                   <p
@@ -69,8 +110,14 @@ export function HighlightCard({
             </blockquote>
           )}
 
+          {(highlight.author_name || highlight.edited_by_name) && (
+            <p className="text-[11px] text-gray-500 mt-2">
+              {highlight.author_name && <span className="font-medium">{highlight.author_name}</span>}
+              {highlight.edited_by_name && <span> · edited by {highlight.edited_by_name}</span>}
+            </p>
+          )}
           {highlight.timestamp && (
-            <p className="text-[11px] text-gray-400 mt-2.5 tabular-nums">
+            <p className={`text-[11px] text-gray-400 tabular-nums ${highlight.author_name ? "mt-0.5" : "mt-2.5"}`}>
               {new Date(highlight.timestamp).toLocaleString(undefined, {
                 month: "short",
                 day: "numeric",
@@ -82,6 +129,39 @@ export function HighlightCard({
           )}
         </div>
 
+        {(onAddToGroup || (onEditComment && variant === "comment" && !editing)) && (
+          <div className="flex flex-col gap-1 flex-shrink-0">
+            {onEditComment && variant === "comment" && !editing && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDraft(commentText);
+                  setEditing(true);
+                }}
+                className="text-gray-300 hover:text-[#BC5B01] transition-colors p-0.5 rounded"
+                title="Edit comment"
+                aria-label="Edit comment"
+              >
+                <MdEdit size={15} />
+              </button>
+            )}
+            {onAddToGroup && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddToGroup(highlight);
+                }}
+                className="text-gray-300 hover:text-[#BC5B01] transition-colors p-0.5 rounded"
+                title="Add to study group"
+                aria-label="Add to a study group"
+              >
+                <MdGroupAdd size={16} />
+              </button>
+            )}
+          </div>
+        )}
         {onRemoveHighlight && (
           <button
             onClick={(e) => {
@@ -151,6 +231,8 @@ export function HighlightsTabbedPanel({
   showHeader = true,
   listClassName = "overflow-y-auto p-3 space-y-2.5 flex-1 min-h-0",
   defaultTab = "highlights",
+  onAddToGroup,
+  onEditComment,
 }) {
   const [activeTab, setActiveTab] = useState(defaultTab);
 
@@ -207,6 +289,8 @@ export function HighlightsTabbedPanel({
               onRemoveHighlight={onRemoveHighlight}
               variant={activeTab === "comments" ? "comment" : "highlight"}
               readOnly={readOnly}
+              onAddToGroup={onAddToGroup}
+              onEditComment={onEditComment}
             />
           ))
         ) : (
@@ -225,7 +309,7 @@ export function HighlightsTabbedPanel({
 // (components/citations/OtherSearchResultsMenu.jsx) — the two pills sit on the
 // same header row of the reader, so a padding/border/icon change here needs the
 // same change there or they visibly mismatch.
-function HighlightsToggleButton({ isOpen, onClick, totalCount }) {
+function HighlightsToggleButton({ isOpen, onClick, totalCount, label = "Highlights & Comments" }) {
   return (
     <button
       type="button"
@@ -252,7 +336,7 @@ function HighlightsToggleButton({ isOpen, onClick, totalCount }) {
         />
       </svg>
       <span className="text-sm font-medium text-gray-800 whitespace-nowrap">
-        Highlights & Comments
+        {label}
       </span>
       <IoChevronDown
         size={16}
@@ -276,6 +360,9 @@ export default function HighlightsSidebar({
   activeHighlightId = null,
   defaultOpen = false,
   className = "",
+  onAddToGroup,
+  onEditComment,
+  title = "Highlights & Comments",
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const prevCountRef = useRef(highlights.length);
@@ -329,7 +416,7 @@ export default function HighlightsSidebar({
         <div className="flex items-center justify-between px-4 py-3 border-b border-orange-200/50 bg-gradient-to-r from-orange-50 to-[#FEF4EB] flex-shrink-0">
           <h3 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
             <MdOutlineAutoStories size={18} className="text-orange-400" />
-            Highlights & Comments
+            {title}
           </h3>
           <button
             type="button"
@@ -349,6 +436,8 @@ export default function HighlightsSidebar({
         onRemoveHighlight={onRemoveHighlight}
         activeHighlightId={activeHighlightId}
         showHeader={!showCloseInHeader}
+        onAddToGroup={onAddToGroup}
+        onEditComment={onEditComment}
       />
     </>
   );
@@ -359,6 +448,7 @@ export default function HighlightsSidebar({
         isOpen={isOpen}
         onClick={toggle}
         totalCount={highlights.length}
+        label={title}
       />
 
       {/* Mobile / tablet: bottom sheet so the panel isn't clipped in the header */}
