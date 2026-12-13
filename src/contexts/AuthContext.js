@@ -1,5 +1,6 @@
-import React, { createContext, useState, useContext, useEffect } from "react";
+import React, { createContext, useState, useContext, useEffect, useCallback } from "react";
 import { useAuth0 } from "@auth0/auth0-react";
+import { getTokenExpiry, isTokenExpired, SESSION_EXPIRED_MESSAGE } from "../helpers/session";
 
 const AuthContext = createContext();
 
@@ -9,6 +10,51 @@ export const useAuth = () => {
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:8000";
 
+// Every base URL our authenticated calls go to (apiRoute() uses the first,
+// the login/register calls here use the second).
+const API_BASES = [process.env.REACT_APP_BASE_API_SERVER, process.env.REACT_APP_API_URL]
+  .filter(Boolean);
+
+// setTimeout overflows past 2^31-1 ms (~24.8 days); a 30-day session would fire
+// immediately without the clamp.
+const MAX_TIMEOUT_MS = 2147483647;
+
+const clearStoredSession = () => {
+  localStorage.removeItem('user');
+  localStorage.removeItem('token');
+};
+
+// Safety net for tokens the server rejects before their `exp` (e.g. a rotated
+// JWT_SECRET_KEY): any authenticated call to our API that comes back 401 ends
+// the session, instead of each call site swallowing the failure. Installed once
+// at module load so it is in place before any component's first request.
+let unauthorizedHandler = null;
+if (typeof window !== 'undefined' && window.fetch && !window.fetch.__asvAuthWrapped) {
+  const originalFetch = window.fetch.bind(window);
+  const wrappedFetch = async (input, init) => {
+    const response = await originalFetch(input, init);
+    try {
+      if (response.status === 401 && unauthorizedHandler) {
+        const url = typeof input === 'string' ? input : input?.url || '';
+        const headers = new Headers(init?.headers || (typeof input === 'object' ? input.headers : undefined));
+        const auth = headers.get('Authorization') || '';
+        if (auth.startsWith('Bearer ') && API_BASES.some((base) => url.startsWith(base))) {
+          unauthorizedHandler();
+        }
+      }
+    } catch (e) {
+      // Never let the safety net break the request itself.
+    }
+    return response;
+  };
+  wrappedFetch.__asvAuthWrapped = true;
+  window.fetch = wrappedFetch;
+}
+
+// Set when loadStoredUser() throws away an expired session, so the sign-in
+// page can say why the user was signed out.
+let storedSessionExpired = false;
+
 // Read the persisted session synchronously so the very first render already
 // knows the user. Loading it in an effect (the previous approach) left `user`
 // null for one render, which bounced /home?tab=...&book=... through /signin
@@ -17,6 +63,13 @@ const loadStoredUser = () => {
   const savedUser = localStorage.getItem('user');
   const savedToken = localStorage.getItem('token');
   if (savedUser && savedToken) {
+    // An expired token used to be rehydrated as a signed-in user: the UI
+    // looked logged in while every save 401'd and was silently dropped.
+    if (isTokenExpired(savedToken)) {
+      clearStoredSession();
+      storedSessionExpired = true;
+      return null;
+    }
     try {
       return { ...JSON.parse(savedUser), token: savedToken, isAuth0: false };
     } catch (error) {
@@ -30,7 +83,7 @@ const loadStoredUser = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(loadStoredUser);
-  const [error, setError] = useState();
+  const [error, setError] = useState(() => (storedSessionExpired ? SESSION_EXPIRED_MESSAGE : undefined));
   const [success, setSuccess] = useState(null);
   const [loggingIn, setLoggingIn] = useState(false);
   const [registering, setRegistering] = useState(false);
@@ -188,6 +241,41 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // End a session the server no longer accepts. Unlike logout(), this says why.
+  const expireSession = useCallback(() => {
+    clearStoredSession();
+    setUser((current) => (current && !current.isAuth0 ? null : current));
+    setError(SESSION_EXPIRED_MESSAGE);
+  }, []);
+
+  // Sign out when the token's own expiry passes, so an open tab doesn't keep
+  // showing a signed-in UI whose saves all fail.
+  useEffect(() => {
+    if (!user || user.isAuth0 || !user.token) return undefined;
+    if (isTokenExpired(user.token)) {
+      expireSession();
+      return undefined;
+    }
+    const exp = getTokenExpiry(user.token);
+    if (!exp) return undefined;
+    let timer;
+    const schedule = () => {
+      const remaining = exp - Date.now();
+      if (remaining <= 0) {
+        expireSession();
+        return;
+      }
+      timer = setTimeout(schedule, Math.min(remaining, MAX_TIMEOUT_MS));
+    };
+    schedule();
+    return () => clearTimeout(timer);
+  }, [user, expireSession]);
+
+  // Point the module-level 401 safety net (below) at this provider. Assigned
+  // during render, not in an effect: child effects run before ours, and the
+  // first chat/saved-discourse loads would otherwise slip past it.
+  unauthorizedHandler = user && !user.isAuth0 ? expireSession : null;
+
   // Handle Auth0 user changes (only if no custom user is logged in)
   useEffect(() => {
     if (!user || user.isAuth0) {
@@ -226,8 +314,7 @@ export const AuthProvider = ({ children }) => {
     } else {
       // Custom logout
       setUser(null);
-      localStorage.removeItem('user');
-      localStorage.removeItem('token');
+      clearStoredSession();
       setSuccess('Logged out successfully!');
     }
   };
@@ -237,6 +324,7 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     logout,
+    expireSession,
     loginWithAuth0,
     loggingIn,
     registering,
