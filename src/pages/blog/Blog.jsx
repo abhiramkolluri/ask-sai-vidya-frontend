@@ -5,6 +5,8 @@ import { useQuery } from "react-query";
 import { IoMdList } from "react-icons/io";
 import { MdClose } from "react-icons/md";
 import { TbLayoutSidebarRightExpand } from "react-icons/tb";
+import { BsBookmark, BsBookmarkFill } from "react-icons/bs";
+import { MdGroupAdd, MdGroups } from "react-icons/md";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 
 import bgflower from "../../images/bgflower.png";
@@ -16,6 +18,8 @@ import TextHighlightPopover from "../../components/chat/TextHighlightPopover";
 import HighlightsSidebar from "../../components/highlights/HighlightsSidebar";
 import { useAuth } from "../../contexts/AuthContext";
 import { useSavedDiscourses } from "../../contexts/SavedDiscoursesContext";
+import { useStudyGroups, discoursePayload } from "../../contexts/StudyGroupsContext";
+import { GROUP_POLL_MS } from "../../components/groups/GroupView";
 import { formatCollection } from "../../helpers/formatCollection";
 import { useCollectionChapters } from "../../components/collections/useCollections";
 import ChapterNavBar from "../../components/collections/ChapterNavBar";
@@ -57,6 +61,34 @@ const scrollIntoViewSafely = (el) => {
   }, 250);
 };
 
+// A group annotation (groups.py) in the shape the highlight UI uses.
+const mapGroupAnnotation = (a) => ({
+  id: a.id,
+  text: a.text,
+  comment: a.comment,
+  timestamp: a.updated_at || a.created_at,
+  author_name: a.author_name,
+  edited_by_name: a.edited_by_name,
+});
+
+// The Collections page for the series a discourse belongs to. Uses the reader's
+// own ?book=… context when it was opened from Collections (so "back" lands on
+// the exact list it came from), otherwise derives it from the discourse.
+function seriesHref(post, nav) {
+  if (nav.book) {
+    const p = new URLSearchParams({ tab: "collections", book: nav.book });
+    if (nav.volume) p.set("volume", nav.volume);
+    if (nav.year) p.set("year", nav.year);
+    if (nav.undated) p.set("undated", "1");
+    return `/home?${p.toString()}`;
+  }
+  if (!post?.book) return null;
+  const p = new URLSearchParams({ tab: "collections", book: post.book });
+  if (post.volume != null) p.set("volume", String(post.volume));
+  else if (post.year != null) p.set("year", String(post.year));
+  return `/home?${p.toString()}`;
+}
+
 export default function Blog() {
   const { slugId } = useParams();
   const { state } = useLocation();
@@ -74,6 +106,22 @@ export default function Blog() {
   const navUndated = searchParams.get("undated") === "1";
   const { data: chaptersData } = useCollectionChapters(navBook, navVolume, navYear, navUndated);
 
+  // Study-group mode (?group=<id>&gd=<group discourse id>): highlights and
+  // comments come from — and are written to — the group's shared copy instead
+  // of the reader's personal saved discourse, and refresh every GROUP_POLL_MS
+  // so other members' edits appear.
+  const groupId = searchParams.get("group");
+  const groupDiscourseId = searchParams.get("gd");
+  const groupMode = Boolean(groupId && groupDiscourseId && user?.token);
+  const {
+    api: groupApi,
+    groups: myGroups,
+    openAddToGroup,
+    notify,
+  } = useStudyGroups();
+  const [groupError, setGroupError] = useState("");
+  const groupInfo = groupMode ? myGroups.find((g) => g.id === groupId) : null;
+
   // Use saved discourses from context
   const {
     savedDiscourses,
@@ -82,7 +130,10 @@ export default function Blog() {
     deleteDiscourseRecord,
     clearAnnotations,
     loadingSaved,
+    saveDiscourse,
+    removeBookmark,
   } = useSavedDiscourses();
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
 
   const citations = state?.citations?.length
     ? state.citations
@@ -177,6 +228,7 @@ export default function Blog() {
 
   // Load saved discourse highlights for this blog post
   useEffect(() => {
+    if (groupMode) return;
     if (!data || data._id !== slugId || loadingSaved) return;
 
     // Resolves duplicate saved rows by preferring the most-annotated record,
@@ -187,7 +239,30 @@ export default function Blog() {
       getSavedDiscourseByTitle
     );
     setHighlights(savedDiscourse?.discourse?.highlights || []);
-  }, [slugId, data, loadingSaved, savedDiscourses, getSavedDiscourseByTitle]);
+  }, [groupMode, slugId, data, loadingSaved, savedDiscourses, getSavedDiscourseByTitle]);
+
+  // Group mode: load the group's annotations, then keep polling.
+  const refreshGroupAnnotations = useCallback(async () => {
+    if (!groupMode) return;
+    try {
+      const gd = await groupApi(`groups/${groupId}/discourses/${groupDiscourseId}`);
+      setHighlights((gd.annotations || []).map(mapGroupAnnotation));
+      setGroupError("");
+    } catch (e) {
+      if (e.status === 404) setGroupError("This discourse isn't in that study group, or you're not a member.");
+      else if (e.status !== 401) console.error("Failed to load group annotations:", e);
+    }
+  }, [groupMode, groupApi, groupId, groupDiscourseId]);
+
+  useEffect(() => {
+    if (!groupMode) return undefined;
+    refreshGroupAnnotations();
+    const t = setInterval(() => {
+      // Don't yank the list out from under someone mid-selection.
+      if (document.visibilityState === "visible" && !showPopoverRef.current) refreshGroupAnnotations();
+    }, GROUP_POLL_MS);
+    return () => clearInterval(t);
+  }, [groupMode, refreshGroupAnnotations]);
 
   // Handle text selection (desktop mouseup + shared opener for mobile)
   const handleTextSelection = () => {
@@ -303,6 +378,12 @@ export default function Blog() {
     );
     if (!text || !user || !data) return false;
 
+    if (groupMode) {
+      const ok = await addGroupAnnotation(text, null);
+      if (ok) clearSelectionState();
+      return ok;
+    }
+
     const highlightId = Date.now().toString();
     const newHighlight = {
       id: highlightId,
@@ -336,6 +417,12 @@ export default function Blog() {
     );
     if (!text || !user || !data) return false;
 
+    if (groupMode) {
+      const ok = await addGroupAnnotation(text, commentText);
+      if (ok) clearSelectionState();
+      return ok;
+    }
+
     const highlightId = Date.now().toString();
     const newHighlight = {
       id: highlightId,
@@ -360,6 +447,135 @@ export default function Blog() {
     pinnedSelectedTextRef.current = "";
     selectionFrozenRef.current = false;
     return true;
+  };
+
+  const clearSelectionState = () => {
+    window.getSelection().removeAllRanges();
+    setShowHighlightPopover(false);
+    setSelectedText("");
+    pinnedSelectedTextRef.current = "";
+    selectionFrozenRef.current = false;
+  };
+
+  const addGroupAnnotation = async (text, comment) => {
+    try {
+      const a = await groupApi(`groups/${groupId}/discourses/${groupDiscourseId}/annotations`, {
+        method: "POST",
+        body: { text, comment },
+      });
+      setHighlights((prev) => [...prev, mapGroupAnnotation(a)]);
+      return true;
+    } catch (e) {
+      notify(e.message, { tone: "error" });
+      return false;
+    }
+  };
+
+  // Edit a comment in place. Personal: rewrite the saved highlights array.
+  // Group: any member may edit any comment (the card shows who did).
+  const handleEditComment = async (highlight, newText) => {
+    if (groupMode) {
+      try {
+        const a = await groupApi(`groups/${groupId}/annotations/${highlight.id}`, {
+          method: "PUT",
+          body: { comment: newText },
+        });
+        setHighlights((prev) => prev.map((h) => (h.id === highlight.id ? mapGroupAnnotation(a) : h)));
+        return true;
+      } catch (e) {
+        notify(e.message, { tone: "error" });
+        return false;
+      }
+    }
+    const previous = highlights;
+    const updated = highlights.map((h) =>
+      h.id === highlight.id ? { ...h, comment: newText, timestamp: new Date().toISOString() } : h
+    );
+    setHighlights(updated);
+    const saved = await saveDiscourseWithHighlights(updated);
+    if (!saved) setHighlights(previous);
+    return Boolean(saved);
+  };
+
+  // Fields that identify this discourse for bookmarks and study groups.
+  const discourseFields = () => ({
+    title: buildDiscourseTitle(data.title, data.collection),
+    content: data.content,
+    source_url: `/blog/${data._id}`,
+    source_citation: `${data.date} - ${data.collection}`,
+  });
+
+  const addPassageToGroup = (passage) => {
+    const text = normalizeSelectionText(passage);
+    if (!text || !data) return;
+    openAddToGroup({
+      kind: "discourse",
+      annotationCount: 1,
+      label: `“${text.slice(0, 90)}${text.length > 90 ? "…" : ""}”`,
+      payload: discoursePayload({
+        articleId: data._id,
+        title: buildDiscourseTitle(data.title, data.collection),
+        collection: data.collection,
+        content: data.content,
+        annotations: [{ text, comment: null }],
+      }),
+    });
+  };
+
+  const addHighlightToGroup = (highlight) => {
+    if (!data) return;
+    openAddToGroup({
+      kind: "discourse",
+      annotationCount: 1,
+      label: `“${(highlight.text || "").slice(0, 90)}${(highlight.text || "").length > 90 ? "…" : ""}”`,
+      payload: discoursePayload({
+        articleId: data._id,
+        title: buildDiscourseTitle(data.title, data.collection),
+        collection: data.collection,
+        content: data.content,
+        annotations: [{ text: highlight.text, comment: highlight.comment || null }],
+      }),
+    });
+  };
+
+  // The whole discourse: copy the saved record (with every highlight) when
+  // there is one, otherwise just the discourse.
+  const addDiscourseToGroup = (savedRecord) => {
+    if (!data) return;
+    const existing =
+      savedRecord || findSavedDiscourseForPost(data, savedDiscourses, getSavedDiscourseByTitle);
+    openAddToGroup({
+      kind: "discourse",
+      label: data.title,
+      payload: discoursePayload({
+        savedId: existing?.id,
+        articleId: data._id,
+        title: buildDiscourseTitle(data.title, data.collection),
+        collection: data.collection,
+        content: data.content,
+      }),
+    });
+  };
+
+  const handleBookmarkToggle = async () => {
+    if (!user?.token || !data || bookmarkBusy) return;
+    setBookmarkBusy(true);
+    try {
+      const existing = findSavedDiscourseForPost(data, savedDiscourses, getSavedDiscourseByTitle);
+      if (existing?.bookmarked) {
+        await removeBookmark(existing.id);
+        notify("Removed from Saved Discourses");
+      } else {
+        const saved = await saveDiscourse(discourseFields(), state?.questionContext || "");
+        if (saved) {
+          notify("Saved to your discourses", {
+            action: { label: "Add to group", onClick: () => addDiscourseToGroup(saved) },
+          });
+        }
+      }
+    } finally {
+      setBookmarkBusy(false);
+    }
   };
 
   // Save or update discourse with highlights
@@ -401,6 +617,17 @@ export default function Blog() {
 
   // Remove highlight
   const handleRemoveHighlight = async (highlightId) => {
+    if (groupMode) {
+      const previous = highlights;
+      setHighlights((prev) => prev.filter((h) => h.id !== highlightId));
+      try {
+        await groupApi(`groups/${groupId}/annotations/${highlightId}`, { method: "DELETE" });
+      } catch (e) {
+        setHighlights(previous);
+        notify(e.message, { tone: "error" });
+      }
+      return;
+    }
     const previousHighlights = highlights;
     const updatedHighlights = highlights.filter(h => h.id !== highlightId);
     setHighlights(updatedHighlights);
@@ -592,6 +819,16 @@ export default function Blog() {
         ]
           .filter(Boolean)
           .join(" · ");
+
+    const personalSaved = user?.token
+      ? findSavedDiscourseForPost(post, savedDiscourses, getSavedDiscourseByTitle)
+      : null;
+    const seriesLink = seriesHref(post, {
+      book: navBook,
+      volume: navVolume,
+      year: navYear,
+      undated: navUndated,
+    });
 
     const chapterNav = navBook ? (
       <ChapterNavBar
@@ -911,6 +1148,7 @@ export default function Blog() {
           onHighlight={handleHighlight}
           onComment={handleComment}
           onCommentModeChange={handleCommentModeChange}
+          onAddToGroup={groupMode ? undefined : addPassageToGroup}
           onClose={() => {
             selectionFrozenRef.current = false;
             setShowHighlightPopover(false);
@@ -934,6 +1172,9 @@ export default function Blog() {
                   onHighlightClick={handleHighlightClick}
                   onRemoveHighlight={handleRemoveHighlight}
                   activeHighlightId={activeHighlightId}
+                  onAddToGroup={groupMode ? undefined : addHighlightToGroup}
+                  onEditComment={handleEditComment}
+                  title={groupMode ? "Group highlights & comments" : undefined}
                 />
               </div>
             )}
@@ -962,21 +1203,90 @@ export default function Blog() {
                 {chapterNav}
               </div>
             )}
+            {groupMode && (
+              <div className="font-ui -mb-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-orange-200 bg-white/90 px-4 py-2 text-sm text-gray-700 shadow-sm">
+                <MdGroups size={18} className="text-[#BC5B01]" />
+                {groupError ? (
+                  <span className="text-red-600">{groupError}</span>
+                ) : (
+                  <span>
+                    Studying with <strong>{groupInfo?.name || "your group"}</strong>. Highlights and comments here are shared
+                    with the group.
+                  </span>
+                )}
+                <Link to={`/home?tab=groups&group=${groupId}`} className="font-semibold text-[#BC5B01] hover:underline">
+                  Back to group
+                </Link>
+              </div>
+            )}
             <h2 className="text-lg sm:text-[20px] mt-2 sm:mt-4 text-center font-bold text-[#4D4D4D]">
               {post?.occasion}
             </h2>
+            {user?.token && (
+              <div className="font-ui -mb-2 flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={handleBookmarkToggle}
+                  disabled={bookmarkBusy}
+                  aria-pressed={Boolean(personalSaved?.bookmarked)}
+                  className="flex items-center gap-2 rounded-lg border-[1.5px] border-orange-200/80 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 shadow-sm transition-all hover:bg-orange-50 disabled:opacity-60"
+                >
+                  {personalSaved?.bookmarked ? (
+                    <BsBookmarkFill size={16} className="text-[#BC5B01]" />
+                  ) : (
+                    <BsBookmark size={16} className="text-[#BC5B01]" />
+                  )}
+                  {personalSaved?.bookmarked ? "Saved" : "Save discourse"}
+                </button>
+                {!groupMode && (
+                  <button
+                    type="button"
+                    onClick={() => addDiscourseToGroup()}
+                    className="flex items-center gap-2 rounded-lg border-[1.5px] border-orange-200/80 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 shadow-sm transition-all hover:bg-orange-50"
+                  >
+                    <MdGroupAdd size={18} className="text-[#BC5B01]" />
+                    Add to group
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="w-full flex flex-wrap gap-x-6 gap-y-2 justify-between">
               {post.collection && (
                 <div className="flex gap-2 text-sm items-center">
                   <IoMdList size={18} className="text-orange-400" />
-                  <p className="text-gray-500">{formatCollection(post.collection)}</p>
+                  {/* Older Sathya Sai Speaks rows carry "Vol N, Disc. M" in the
+                      collection name and get no separate chapter label, so the
+                      series link lives here for them. */}
+                  {seriesLink && !chapterLabel ? (
+                    <Link
+                      to={seriesLink}
+                      className="text-gray-500 underline decoration-orange-300 decoration-1 underline-offset-4 hover:text-[#BC5B01] hover:decoration-[#BC5B01]"
+                    >
+                      {formatCollection(post.collection)}
+                    </Link>
+                  ) : (
+                    <p className="text-gray-500">{formatCollection(post.collection)}</p>
+                  )}
                 </div>
               )}
 
               {chapterLabel && (
                 <div className="flex gap-2 text-sm items-center">
                   <IoBookOutline size={18} className="text-orange-400" />
-                  <p className="text-gray-500">{chapterLabel}</p>
+                  {seriesLink ? (
+                    // Opens the series' page in Collections (every discourse in
+                    // this volume/year), not just the neighbouring chapters.
+                    <Link
+                      to={seriesLink}
+                      className="text-gray-500 underline decoration-orange-300 decoration-1 underline-offset-4 hover:text-[#BC5B01] hover:decoration-[#BC5B01]"
+                      title={`See all of ${post.book || "this series"}${post.volume != null ? `, Vol ${post.volume}` : post.year != null ? ` (${post.year})` : ""}`}
+                    >
+                      {chapterLabel}
+                    </Link>
+                  ) : (
+                    <p className="text-gray-500">{chapterLabel}</p>
+                  )}
                 </div>
               )}
 
@@ -1017,7 +1327,7 @@ export default function Blog() {
                       }`}
                     />
                   </span>
-                  My highlights
+                  {groupMode ? "Group highlights" : "My highlights"}
                   {highlights.length > 0 && (
                     <span className="text-xs font-semibold text-[#BC5B01]">
                       {highlights.length}

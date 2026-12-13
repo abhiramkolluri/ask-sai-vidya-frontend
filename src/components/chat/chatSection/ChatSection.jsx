@@ -7,6 +7,7 @@ export default function ChatSection({
 	threads = [],
 	onChatSelect = () => {},
 	onDeleteChat = () => {},
+	onAddToGroup,
 }) {
 	const [showChats, setShowChats] = useState(true);
 	const [downArrow, setDownArrow] = useState(true);
@@ -49,6 +50,7 @@ export default function ChatSection({
 							date={new Date(thread.timestamp)}
 							onChatSelect={onChatSelect}
 							onDeleteChat={onDeleteChat}
+							onAddToGroup={onAddToGroup}
 						/>
 					))}
 				</div>

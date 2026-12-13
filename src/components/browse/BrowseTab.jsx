@@ -6,6 +6,8 @@ import { BsBookmarkFill, BsTrash } from "react-icons/bs";
 import DecorativeBackground from "../common/DecorativeBackground";
 import { formatCollection } from "../../helpers/formatCollection";
 import { useSavedDiscourses } from "../../contexts/SavedDiscoursesContext";
+import { MdGroupAdd } from "react-icons/md";
+import { useStudyGroups, discoursePayload } from "../../contexts/StudyGroupsContext";
 
 // Question-context strings that are placeholders rather than real questions.
 const HIDDEN_CONTEXTS = new Set([
@@ -69,6 +71,7 @@ function Highlights({ highlights }) {
 
 function SavedDiscourseCard({ saved, onRemove }) {
   const { discourse, question_context, saved_at } = saved;
+  const { openAddToGroup } = useStudyGroups();
 
   // Saved titles are stored as `Title of "Collection"`; split so we can show the
   // discourse title above and its source below, like the Questions tab.
@@ -90,13 +93,30 @@ function SavedDiscourseCard({ saved, onRemove }) {
             </p>
           )}
         </div>
-        <button
-          onClick={() => onRemove(saved.id)}
-          title="Remove from saved"
-          className="shrink-0 rounded p-2.5 sm:p-2 text-red-600 transition-colors hover:bg-red-100"
-        >
-          <BsTrash size={18} />
-        </button>
+        <div className="flex shrink-0 gap-1">
+          <button
+            type="button"
+            onClick={() =>
+              openAddToGroup({
+                kind: "discourse",
+                label: discTitle,
+                payload: discoursePayload({ savedId: saved.id }),
+              })
+            }
+            title="Add to study group"
+            aria-label="Add to a study group"
+            className="rounded p-2.5 sm:p-2 text-[#BC5B01] transition-colors hover:bg-orange-100"
+          >
+            <MdGroupAdd size={20} />
+          </button>
+          <button
+            onClick={() => onRemove(saved.id)}
+            title="Remove from saved"
+            className="rounded p-2.5 sm:p-2 text-red-600 transition-colors hover:bg-red-100"
+          >
+            <BsTrash size={18} />
+          </button>
+        </div>
       </div>
 
       {isRealContext(question_context) && (

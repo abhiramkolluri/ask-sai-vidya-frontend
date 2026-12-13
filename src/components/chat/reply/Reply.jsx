@@ -7,6 +7,7 @@ import {
   IoThumbsUpOutline,
 } from "react-icons/io5";
 import { BsBookmark, BsBookmarkFill } from "react-icons/bs";
+import { MdGroupAdd } from "react-icons/md";
 import { FaSpinner } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { apiRoute, submitFeedback } from "../../../helpers/apiRoute";
@@ -16,6 +17,7 @@ import { normalizeSelectionText, getSelectionTextInContainer } from "../../../he
 import Feedback from "../../feedback/Feedback";
 import TextHighlightPopover from "../TextHighlightPopover";
 import { useSavedDiscourses } from "../../../contexts/SavedDiscoursesContext";
+import { useStudyGroups, discoursePayload } from "../../../contexts/StudyGroupsContext";
 import FollowUpQuestions from "../../followups/FollowUpQuestions";
 import StagedLotusLoader from "../../common/StagedLotusLoader";
 import SearchGuidance from "./SearchGuidance";
@@ -66,6 +68,7 @@ export default function Reply({
     getDiscourseByTitle,
   } = useSavedDiscourses();
   const navigate = useNavigate();
+  const { openAddToGroup, notify } = useStudyGroups();
   const [showFeedbackModal, setshowFeedbackModal] = useState(false);
   const [feedbackType, setFeedbackType] = useState(null); // 'up' or 'down'
   const [feedbackItem, setFeedbackItem] = useState(null); // the discourse feedback is for
@@ -322,6 +325,43 @@ export default function Reply({
 
   const isDiscourseSaved = (discourseTitle) => isDiscourseBookmarked(discourseTitle);
 
+  const citationTitle = (citation) => `${citation.title} of "${citation.collection}"`;
+
+  // Copy a citation's discourse into a study group: the saved record (with all
+  // of the user's highlights) when there is one, otherwise just the discourse.
+  const addCitationToGroup = (citation, savedRecord) => {
+    const saved = savedRecord || getDiscourseByTitle(citationTitle(citation));
+    openAddToGroup({
+      kind: "discourse",
+      label: citation.title,
+      payload: discoursePayload({
+        savedId: saved?.id,
+        articleId: citation._id,
+        title: citationTitle(citation),
+        collection: citation.collection,
+        content: citation.content,
+      }),
+    });
+  };
+
+  const addPassageToGroup = (passage) => {
+    const text = normalizeSelectionText(passage) || resolveSelectedText();
+    const citation = citations.find((c) => c._id === currentDiscourseId);
+    if (!text || !citation) return;
+    openAddToGroup({
+      kind: "discourse",
+      annotationCount: 1,
+      label: `“${text.slice(0, 90)}${text.length > 90 ? "…" : ""}”`,
+      payload: discoursePayload({
+        articleId: citation._id,
+        title: citationTitle(citation),
+        collection: citation.collection,
+        content: citation.content,
+        annotations: [{ text, comment: null }],
+      }),
+    });
+  };
+
   const handleBookmarkClick = async (citation) => {
     if (!user || !user.token) {
       alert('Please log in to save discourses');
@@ -342,7 +382,12 @@ export default function Reply({
         source_url: `/blog/${citation._id}`,
         source_citation: `${citation.date} - ${citation.collection}`,
       };
-      await onSaveDiscourse(discourseData, question);
+      const saved = await onSaveDiscourse(discourseData, question);
+      if (saved) {
+        notify("Saved to your discourses", {
+          action: { label: "Add to group", onClick: () => addCitationToGroup(citation, saved) },
+        });
+      }
     }
   };
 
@@ -441,6 +486,7 @@ export default function Reply({
         onHighlight={handleHighlight}
         onComment={handleComment}
         onCommentModeChange={handleCommentModeChange}
+        onAddToGroup={addPassageToGroup}
         onClose={() => {
           selectionFrozenRef.current = false;
           setShowHighlightPopover(false);
@@ -600,6 +646,17 @@ export default function Reply({
                                 ) : (
                                   <BsBookmark size={20} className="text-primary" />
                                 )}
+                              </button>
+                            )}
+                            {user && user.token && (
+                              <button
+                                type="button"
+                                onClick={() => addCitationToGroup(item)}
+                                title="Add to study group"
+                                aria-label="Add to a study group"
+                                className="flex items-center justify-center min-h-[44px] min-w-[44px] hover:scale-110 transition-transform"
+                              >
+                                <MdGroupAdd size={22} className="text-primary" />
                               </button>
                             )}
                             <button

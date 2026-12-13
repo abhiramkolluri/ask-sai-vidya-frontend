@@ -19,6 +19,13 @@ export const registerSchema = z
   .object({
     first_name: z.string().min(3, "First name must be at least 3 characters"),
     last_name: z.string().min(3, "Last name must be at least 3 characters"),
+    // Lets people invite you to study groups. Same rule as the backend
+    // (groups.py USERNAME_RE); stored lowercase.
+    username: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9_.]{3,20}$/, "3–20 characters: letters, numbers, _ or ."),
     email: z
       .string()
       .email("Please enter a valid email address")

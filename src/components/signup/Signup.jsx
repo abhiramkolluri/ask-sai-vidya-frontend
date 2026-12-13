@@ -48,6 +48,7 @@ export default function Signup({ callback = () => { }, inModal = true }) {
     defaultValues: {
       first_name: "",
       last_name: "",
+      username: "",
       email: "",
       password: "",
       confirmPassword: "",
@@ -131,6 +132,17 @@ export default function Signup({ callback = () => { }, inModal = true }) {
               disabled={registering}
             />
             <FieldError errorField={errors.last_name} />
+
+            <Input
+              label="Username (for study group invites)"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              {...formRegister("username")}
+              error={!!errors.username}
+              disabled={registering}
+            />
+            <FieldError errorField={errors.username} />
 
             <Input
               label="Email"

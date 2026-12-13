@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Logo from "../logo/Logo";
 import { IoMdSearch } from "react-icons/io";
 import { FaSpinner } from "react-icons/fa";
 import { IoChevronDown, IoChevronUp, IoChatbubbleEllipsesOutline } from "react-icons/io5";
 import { BsBookmarkFill, BsTrash, BsBookmarkStarFill } from "react-icons/bs";
-import { MdOutlineAutoStories } from "react-icons/md";
+import { MdOutlineAutoStories, MdGroups, MdGroupAdd, MdAdd } from "react-icons/md";
 import { GoArrowUpRight } from "react-icons/go";
 import ChatSection from "../chat/chatSection/ChatSection";
 import SavedDiscourseModal from "../savedDiscourse/SavedDiscourseModal";
 import { HighlightCard } from "../highlights/HighlightsSidebar";
 import { useSavedDiscourses } from "../../contexts/SavedDiscoursesContext";
+import { useStudyGroups, discoursePayload } from "../../contexts/StudyGroupsContext";
+import CreateGroupDialog from "../groups/CreateGroupDialog";
 import { formatCollection } from "../../helpers/formatCollection";
 
 // How many of a discourse's annotations to show inline in the sidebar before
@@ -46,6 +48,63 @@ export default function SideNav({
     deleteDiscourseRecord,
     clearAnnotations,
   } = useSavedDiscourses();
+
+  const {
+    groups,
+    invites,
+    isUnread,
+    unreadCount,
+    respondToInvite,
+    openAddToGroup,
+    notify,
+  } = useStudyGroups();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const openGroupId = searchParams.get("tab") === "groups" ? searchParams.get("group") : null;
+  const [groupsOpen, setGroupsOpen] = useState(true);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(null);
+
+  const goToGroup = (groupId) => {
+    navigate(groupId ? `/home?tab=groups&group=${groupId}` : "/home?tab=groups");
+    onClose();
+  };
+
+  const handleInvite = async (invite, accept) => {
+    setInviteBusy(invite.id);
+    try {
+      await respondToInvite(invite.id, accept);
+      if (accept) goToGroup(invite.id);
+    } catch (e) {
+      notify(e.message, { tone: "error" });
+    } finally {
+      setInviteBusy(null);
+    }
+  };
+
+  const addSavedToGroup = (saved) =>
+    openAddToGroup({
+      kind: "discourse",
+      label: splitSavedTitle(saved.discourse.title).title,
+      payload: discoursePayload({ savedId: saved.id }),
+    });
+
+  const addHighlightToGroup = (saved, highlight) =>
+    openAddToGroup({
+      kind: "discourse",
+      annotationCount: 1,
+      label: `“${(highlight.text || "").slice(0, 90)}${(highlight.text || "").length > 90 ? "…" : ""}”`,
+      payload: discoursePayload({
+        title: saved.discourse.title,
+        collection: splitSavedTitle(saved.discourse.title).source,
+        content: saved.discourse.content,
+        link: saved.discourse.source_url,
+        annotations: [{ text: highlight.text, comment: highlight.comment || null }],
+      }),
+    });
+
+  const addThreadToGroup = (thread) =>
+    openAddToGroup({ kind: "thread", label: thread.title, threadId: thread.id });
 
   const [sectionData, setSectionData] = useState({});
   const [searchQuery, setSearchQuery] = useState("");
@@ -157,6 +216,102 @@ export default function SideNav({
       </div>
 
       <div className="mt-1 flex flex-col gap-0.5 flex-grow overflow-y-scroll no-scrollbar">
+        {/* Study Groups Accordion */}
+        <div className="border-b border-orange-100/70 pb-1">
+          <button
+            onClick={() => setGroupsOpen(!groupsOpen)}
+            className="w-full flex items-center justify-between py-3 px-2 hover:bg-orange-50/70 rounded-xl transition-colors"
+          >
+            <span className="font-semibold text-[15px] text-gray-800 flex items-center gap-2.5">
+              <span className="relative inline-flex items-center justify-center w-7 h-7 rounded-lg bg-orange-50 text-primary">
+                <MdGroups size={17} />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-[#FFFBF8]" aria-label="New study group activity" />
+                )}
+              </span>
+              Study Groups
+              <span className="text-[13px] font-medium text-gray-400 tabular-nums">
+                {groups.length}
+              </span>
+            </span>
+            {groupsOpen ? (
+              <IoChevronUp size={18} className="text-gray-400" />
+            ) : (
+              <IoChevronDown size={18} className="text-gray-400" />
+            )}
+          </button>
+
+          {groupsOpen && (
+            <div className="py-2 flex flex-col gap-1.5">
+              {invites.map((inv) => (
+                <div key={inv.id} className="p-3 rounded-xl border border-orange-200 bg-orange-50/70">
+                  <p className="text-[13px] text-gray-600">
+                    {inv.invited_by_name ? `${inv.invited_by_name} invited you to` : "You're invited to"}
+                  </p>
+                  <p className="font-semibold text-gray-900 text-[15px] truncate">{inv.name}</p>
+                  <div className="flex gap-2 mt-2">
+                    <button
+                      type="button"
+                      disabled={inviteBusy === inv.id}
+                      onClick={() => handleInvite(inv, true)}
+                      className="px-3 py-1.5 text-[13px] font-semibold text-white bg-primary rounded-lg hover:bg-orange-600 disabled:opacity-50"
+                    >
+                      Join
+                    </button>
+                    <button
+                      type="button"
+                      disabled={inviteBusy === inv.id}
+                      onClick={() => handleInvite(inv, false)}
+                      className="px-3 py-1.5 text-[13px] font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      Decline
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {groups.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => goToGroup(g.id)}
+                  className={`w-full text-left p-3 rounded-xl border transition-all flex items-center gap-2.5 ${
+                    openGroupId === g.id
+                      ? "border-orange-300 bg-orange-50"
+                      : "border-transparent hover:bg-orange-50/70 hover:border-orange-200/50"
+                  }`}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-gray-900 text-[15px] truncate">{g.name}</span>
+                    {g.description && (
+                      <span className="block text-[13px] text-gray-500 truncate">{g.description}</span>
+                    )}
+                  </span>
+                  {isUnread(g) && (
+                    <span className="h-2 w-2 rounded-full bg-primary shrink-0" aria-label="New activity" />
+                  )}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setCreateGroupOpen(true)}
+                className="w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-dashed border-orange-300 text-[14px] font-medium text-primary hover:bg-orange-50"
+              >
+                <MdAdd size={17} />
+                Create Study Group
+              </button>
+              {groups.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => goToGroup(null)}
+                  className="self-start px-3 py-1 text-[13px] font-medium text-orange-500 hover:text-orange-600"
+                >
+                  All study groups
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Chat History Accordion */}
         <div className="border-b border-orange-100/70 pb-1">
           <button
@@ -194,6 +349,7 @@ export default function SideNav({
                     threads={filteredThreads(sectionData[key])}
                     onChatSelect={handleChatSelect}
                     onDeleteChat={onDeleteChat}
+                    onAddToGroup={addThreadToGroup}
                   />
                 ))
               ) : (
@@ -271,6 +427,18 @@ export default function SideNav({
                             {new Date(saved.saved_at).toLocaleDateString()}
                           </p>
                         </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            addSavedToGroup(saved);
+                          }}
+                          className="sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity p-1.5 hover:bg-orange-100 rounded-lg"
+                          title="Add to study group"
+                          aria-label="Add to a study group"
+                        >
+                          <MdGroupAdd size={16} className="text-primary" />
+                        </button>
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -399,7 +567,12 @@ export default function SideNav({
                             return (
                               <div className="mt-2.5 space-y-2">
                                 {shown.map((h) => (
-                                  <HighlightCard key={h.id} highlight={h} readOnly />
+                                  <HighlightCard
+                                    key={h.id}
+                                    highlight={h}
+                                    readOnly
+                                    onAddToGroup={() => addHighlightToGroup(item, h)}
+                                  />
                                 ))}
                                 {rest > 0 && (
                                   <button
@@ -461,6 +634,15 @@ export default function SideNav({
           Ask a new question
         </button>
       </div>
+
+      <CreateGroupDialog
+        open={createGroupOpen}
+        onClose={() => setCreateGroupOpen(false)}
+        onCreated={(group) => {
+          notify(`Created "${group.name}". Invite people from the group page.`);
+          goToGroup(group.id);
+        }}
+      />
 
       <SavedDiscourseModal
         discourse={selectedSavedDiscourse}
