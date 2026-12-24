@@ -82,11 +82,16 @@ test("a file that is too large is refused before uploading", async () => {
   expect(global.fetch).not.toHaveBeenCalled();
 });
 
-test("only the uploader or group owner can edit or delete", async () => {
+test("only the group owner can delete; the uploader can still rename and move", async () => {
+  const uploader = show({ myEmail: "a@x.com" });
+  expect(await screen.findByLabelText("Edit Welcome.pdf")).toBeInTheDocument();
+  expect(screen.getByLabelText("Edit Session 2")).toBeInTheDocument();
+  expect(screen.queryByLabelText(/^Delete/)).toBeNull();
+  uploader.unmount();
   const { unmount } = show();
   await screen.findByText("Welcome.pdf");
   expect(screen.getByLabelText("Download Welcome.pdf")).toBeInTheDocument();
-  expect(screen.queryByLabelText("Delete Welcome.pdf")).toBeNull();
+  expect(screen.queryByLabelText(/^(Delete|Edit)/)).toBeNull();
   unmount();
   show({ isOwner: true });
   expect(await screen.findByLabelText("Delete Welcome.pdf")).toBeInTheDocument();

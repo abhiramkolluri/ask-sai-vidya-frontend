@@ -26,7 +26,7 @@ beforeEach(() => {
     if (url === "/users/me") return ok({ email: mockUser.email });
     if (!joined || url.startsWith("/users/lookup")) return { ok: false, status: 404, json: async () => ({ error: "Study group not found" }) };
     if (url === "/groups/g1") return ok({ ...group, members: [] });
-    if (url === "/groups/g1/activity") return ok({ activity: [] });
+    if (url === "/groups/g1/discourses") return ok([{ id: "d1", title: "Love All", added_by: mockUser.email }]);
     return ok([]);
   });
 });
@@ -46,6 +46,8 @@ test("an invitation link opens that group's invitation, and joining opens the gr
   expect(global.fetch).not.toHaveBeenCalledWith("/groups/g1", expect.anything());
   fireEvent.click(screen.getByText("Join group"));
   expect(await screen.findByText("Invite")).toBeInTheDocument();
+  expect(screen.getByText("Slides")).toBeInTheDocument();
+  expect(screen.queryByText("Activity")).toBeNull();
   expect(screen.getByText("Gita Circle")).toBeInTheDocument();
 });
 
@@ -62,6 +64,17 @@ test("someone without an account can be invited by email but not by username", a
   fireEvent.change(box, { target: { value: "new@example.com" } });
   expect(await screen.findByText(/We'll email them a link/)).toBeInTheDocument();
   expect(send()).toBeEnabled();
+});
+
+test.each([["member", 0], ["owner", 1]])("a %s sees %i delete buttons on a discourse they added", async (role, count) => {
+  invited = false;
+  joined = true;
+  group.role = role;
+  openLink();
+  expect(await screen.findByText("Love All")).toBeInTheDocument();
+  expect(screen.queryAllByTitle("Remove from group")).toHaveLength(count);
+  expect(screen.queryAllByText("Delete")).toHaveLength(count); // the whole group
+  group.role = "member";
 });
 
 test("declining goes to the list of groups", async () => {

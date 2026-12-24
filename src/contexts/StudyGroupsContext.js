@@ -3,7 +3,7 @@ import { apiRoute } from "../helpers/apiRoute";
 import { useAuth } from "./AuthContext";
 
 // Study groups: shared copies of saved discourses (with highlights/comments)
-// and chat threads, plus an activity feed. The backend is groups.py.
+// and chat threads, plus slides. The backend is groups.py and group_files.py.
 //
 // Updates are polled (no websockets: prod is one small instance behind API
 // Gateway). The group list is refreshed every LIST_POLL_MS so the sidebar's

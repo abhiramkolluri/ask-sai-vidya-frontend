@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { FaSpinner } from "react-icons/fa";
 import { GoArrowUpRight } from "react-icons/go";
 import { BsTrash, BsChatLeftDots } from "react-icons/bs";
-import { MdGroups, MdAdd, MdPersonAdd, MdOutlineAutoStories, MdHistory, MdArrowBack, MdSlideshow } from "react-icons/md";
+import { MdGroups, MdAdd, MdPersonAdd, MdOutlineAutoStories, MdArrowBack, MdSlideshow } from "react-icons/md";
 import DecorativeBackground from "../common/DecorativeBackground";
 import Modal, { PrimaryButton, SecondaryButton } from "./Modal";
 import CreateGroupDialog from "./CreateGroupDialog";
@@ -11,7 +11,7 @@ import GroupFiles from "./GroupFiles";
 import { useAuth } from "../../contexts/AuthContext";
 import { useStudyGroups, splitSavedTitle } from "../../contexts/StudyGroupsContext";
 import { formatCollection } from "../../helpers/formatCollection";
-import { describeActivity, timeAgo } from "./activityText";
+import { timeAgo } from "./timeAgo";
 
 // An open group refreshes this often while the tab is visible ("near-live").
 export const GROUP_POLL_MS = 15000;
@@ -20,7 +20,6 @@ const SUBTABS = [
   { key: "discourses", label: "Discourses", icon: MdOutlineAutoStories },
   { key: "threads", label: "Conversations", icon: BsChatLeftDots },
   { key: "slides", label: "Slides", icon: MdSlideshow },
-  { key: "activity", label: "Activity", icon: MdHistory },
 ];
 
 export default function GroupView() {
@@ -198,7 +197,6 @@ function GroupDetail({ groupId, onBack }) {
   const [group, setGroup] = useState(null);
   const [discourses, setDiscourses] = useState([]);
   const [threads, setThreads] = useState([]);
-  const [activity, setActivity] = useState([]);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("discourses");
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -208,18 +206,16 @@ function GroupDetail({ groupId, onBack }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [g, ds, ts, act] = await Promise.all([
+      const [g, ds, ts] = await Promise.all([
         api(`groups/${groupId}`),
         api(`groups/${groupId}/discourses`),
         api(`groups/${groupId}/threads`),
-        api(`groups/${groupId}/activity`),
       ]);
       setGroup(g);
       setDiscourses(ds);
       setThreads(ts);
-      setActivity(act.activity || []);
       setError("");
-      markSeen(groupId, act.last_activity_at || g.last_activity_at);
+      markSeen(groupId, g.last_activity_at);
     } catch (e) {
       if (e.status === 404) setError(`This study group doesn't exist, or you're not a member. You're signed in as ${user?.email}.`);
       else if (e.status !== 401 && !loadedOnce.current) setError(e.message);
@@ -378,7 +374,7 @@ function GroupDetail({ groupId, onBack }) {
         <DiscourseList
           groupId={groupId}
           discourses={discourses}
-          canRemove={(d) => isOwner || d.added_by === myEmail}
+          canRemove={isOwner}
           onRemove={(d) =>
             setConfirm({
               title: "Remove from group?",
@@ -393,7 +389,7 @@ function GroupDetail({ groupId, onBack }) {
       {tab === "threads" && (
         <ThreadList
           threads={threads}
-          canRemove={(t) => isOwner || t.added_by === myEmail}
+          canRemove={isOwner}
           onOpen={async (t) => {
             try {
               setOpenThread(await api(`groups/${groupId}/threads/${t.id}`));
@@ -417,11 +413,9 @@ function GroupDetail({ groupId, onBack }) {
           groupId={groupId}
           isOwner={isOwner}
           myEmail={myEmail}
-          lastActivity={activity[0]?.id || activity[0]?.created_at}
+          lastActivity={group.last_activity_at}
         />
       )}
-
-      {tab === "activity" && <ActivityFeed activity={activity} groupId={groupId} />}
 
       <InviteDialog
         open={inviteOpen}
@@ -511,7 +505,7 @@ function DiscourseList({ groupId, discourses, canRemove, onRemove }) {
                   {d.annotation_count} highlight{d.annotation_count === 1 ? "" : "s"} & comments
                 </p>
               </div>
-              {canRemove(d) && (
+              {canRemove && (
                 <button type="button" onClick={() => onRemove(d)} className="shrink-0 rounded p-2 text-red-500 hover:bg-red-50" title="Remove from group">
                   <BsTrash size={16} />
                 </button>
@@ -552,7 +546,7 @@ function ThreadList({ threads, canRemove, onOpen, onRemove }) {
               {t.message_count} question{t.message_count === 1 ? "" : "s"} · shared by {t.added_by_name || t.added_by} · {timeAgo(t.added_at)}
             </p>
           </button>
-          {canRemove(t) && (
+          {canRemove && (
             <button type="button" onClick={() => onRemove(t)} className="shrink-0 rounded p-2 text-red-500 hover:bg-red-50" title="Remove from group">
               <BsTrash size={15} />
             </button>
@@ -596,25 +590,6 @@ function ThreadDialog({ thread, onClose }) {
         })}
       </div>
     </Modal>
-  );
-}
-
-function ActivityFeed({ activity, groupId }) {
-  if (activity.length === 0) {
-    return <EmptyState icon={MdHistory} title="No activity yet" body="Changes members make in this group show up here." />;
-  }
-  return (
-    <ol className="flex flex-col rounded-xl border border-gray-100 bg-white shadow-sm">
-      {activity.map((a) => (
-        <li key={a.id} className="flex gap-3 border-b border-gray-50 px-4 py-3 last:border-b-0">
-          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-orange-300" />
-          <div className="min-w-0 flex-1">
-            <p className="text-[14px] text-gray-800">{describeActivity(a)}</p>
-            <p className="text-[12px] text-gray-400">{timeAgo(a.created_at)}</p>
-          </div>
-        </li>
-      ))}
-    </ol>
   );
 }
 
