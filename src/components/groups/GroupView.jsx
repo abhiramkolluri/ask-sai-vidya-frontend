@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FaSpinner } from "react-icons/fa";
 import { GoArrowUpRight } from "react-icons/go";
-import { BsTrash, BsChatLeftDots } from "react-icons/bs";
+import { BsTrash, BsHighlighter } from "react-icons/bs";
 import { MdGroups, MdAdd, MdPersonAdd, MdOutlineAutoStories, MdArrowBack, MdSlideshow } from "react-icons/md";
 import DecorativeBackground from "../common/DecorativeBackground";
 import Modal, { PrimaryButton, SecondaryButton } from "./Modal";
@@ -18,7 +18,7 @@ export const GROUP_POLL_MS = 15000;
 
 const SUBTABS = [
   { key: "discourses", label: "Discourses", icon: MdOutlineAutoStories },
-  { key: "threads", label: "Conversations", icon: BsChatLeftDots },
+  { key: "annotations", label: "Annotations", icon: BsHighlighter },
   { key: "slides", label: "Slides", icon: MdSlideshow },
 ];
 
@@ -236,6 +236,10 @@ function GroupDetail({ groupId, onBack }) {
   }, [refresh]);
 
   const isOwner = group?.role === "owner";
+  // Every highlight and comment in the group, newest first.
+  const annotations = discourses
+    .flatMap((discourse) => (discourse.annotations || []).map((a) => ({ ...a, discourse })))
+    .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
   const myEmail = user?.email;
 
   const run = async (fn, okMessage) => {
@@ -364,7 +368,7 @@ function GroupDetail({ groupId, onBack }) {
             <Icon size={16} />
             {label}
             <span className={`text-xs ${tab === key ? "text-white/80" : "text-gray-400"}`}>
-              {key === "discourses" ? discourses.length : key === "threads" ? threads.length : ""}
+              {key === "discourses" ? discourses.length : key === "annotations" ? annotations.length : ""}
             </span>
           </button>
         ))}
@@ -386,7 +390,9 @@ function GroupDetail({ groupId, onBack }) {
         />
       )}
 
-      {tab === "threads" && (
+      {tab === "annotations" && <AnnotationList groupId={groupId} annotations={annotations} />}
+
+      {tab === "annotations" && threads.length > 0 && (
         <ThreadList
           threads={threads}
           canRemove={isOwner}
@@ -477,6 +483,9 @@ function MemberChip({ member, pending = false, canRemove, onRemove }) {
   );
 }
 
+// A discourse opened inside the group, where its annotations are shared.
+const groupLink = (groupId, d) => (d.link ? `${d.link}?group=${groupId}&gd=${d.id}` : null);
+
 function DiscourseList({ groupId, discourses, canRemove, onRemove }) {
   if (discourses.length === 0) {
     return (
@@ -491,7 +500,7 @@ function DiscourseList({ groupId, discourses, canRemove, onRemove }) {
     <div className="flex flex-col gap-3">
       {discourses.map((d) => {
         const { title, source } = splitSavedTitle(d.title);
-        const href = d.link ? `${d.link}?group=${groupId}&gd=${d.id}` : null;
+        const href = groupLink(groupId, d);
         return (
           <div key={d.id} className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm transition hover:border-orange-200 sm:p-5">
             <div className="flex items-start gap-3">
@@ -526,18 +535,42 @@ function DiscourseList({ groupId, discourses, canRemove, onRemove }) {
   );
 }
 
-function ThreadList({ threads, canRemove, onOpen, onRemove }) {
-  if (threads.length === 0) {
+function AnnotationList({ groupId, annotations }) {
+  if (annotations.length === 0) {
     return (
       <EmptyState
-        icon={BsChatLeftDots}
-        title="No conversations yet"
-        body="Open Question History in the sidebar and use the group icon on a conversation to share it here."
+        icon={BsHighlighter}
+        title="No annotations yet"
+        body="Open a discourse from this group and highlight a passage or add a comment. It shows up here for everyone."
       />
     );
   }
   return (
+    <ul className="flex flex-col gap-2">
+      {annotations.map((a) => {
+        const href = groupLink(groupId, a.discourse);
+        const { title } = splitSavedTitle(a.discourse.title);
+        return (
+          <li key={a.id} className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm hover:border-orange-200">
+            <blockquote className="line-clamp-4 break-words border-l-4 border-orange-300 pl-3 text-[15px] text-gray-800">{a.text}</blockquote>
+            {a.comment && <p className="mt-2 whitespace-pre-wrap break-words text-[15px] font-medium text-gray-900">{a.comment}</p>}
+            <p className="mt-2 text-[12px] text-gray-500">
+              {a.author_name || a.author_email} {a.comment ? "commented on" : "highlighted"}{" "}
+              {href ? <Link to={href} className="font-semibold text-[#BC5B01] hover:underline">{title}</Link> : title}
+              {" · "}{timeAgo(a.created_at)}
+              {a.edited_by_name && ` · edited by ${a.edited_by_name}`}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ThreadList({ threads, canRemove, onOpen, onRemove }) {
+  return (
     <div className="flex flex-col gap-2">
+      <h2 className="px-1 text-sm font-semibold uppercase tracking-wide text-gray-500">Shared conversations</h2>
       {threads.map((t) => (
         <div key={t.id} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm hover:border-orange-200">
           <button type="button" onClick={() => onOpen(t)} className="min-w-0 flex-1 text-left">
