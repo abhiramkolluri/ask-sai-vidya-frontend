@@ -20,6 +20,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useSavedDiscourses } from "../../contexts/SavedDiscoursesContext";
 import { useStudyGroups, discoursePayload } from "../../contexts/StudyGroupsContext";
 import { GROUP_POLL_MS } from "../../components/groups/GroupView";
+import { citationDate, citationSource } from "../../helpers/citationLine";
 import { formatCollection } from "../../helpers/formatCollection";
 import { useCollectionChapters } from "../../components/collections/useCollections";
 import ChapterNavBar from "../../components/collections/ChapterNavBar";
@@ -1490,8 +1491,12 @@ function BlogPage() {
                         .slice(0, 3)
                     : [];
                 const isActive = slugId === c._id;
+                // Numbered only as a table of contents; search citations come
+                // from different books and show the number in their source line.
                 const chapterNum =
-                  typeof c.chapter_index === "number" ? c.chapter_index + 1 : null;
+                  isCollectionReader && typeof c.chapter_index === "number"
+                    ? c.chapter_index + 1
+                    : null;
                 const href = isCollectionReader
                   ? `/blog/${c._id}?${chaptersQS}`
                   : `/blog/${c._id}`;
@@ -1527,13 +1532,15 @@ function BlogPage() {
                         {c.collection && (
                           <div className="flex gap-2 items-center text-xs text-gray-500">
                             <IoMdList size={14} className="text-orange-400 shrink-0" />
-                            <span>{c.collection.replace(/(\d)(Disc\.)/g, "$1 $2")}</span>
+                            <span>
+                              {isCollectionReader ? formatCollection(c.collection) : citationSource(c)}
+                            </span>
                           </div>
                         )}
-                        {c.date && (
+                        {citationDate(c) && (
                           <div className="flex gap-2 items-center text-xs text-gray-500">
                             <IoCalendar size={14} className="text-orange-400 shrink-0" />
-                            <span>{c.date}</span>
+                            <span>{citationDate(c)}</span>
                           </div>
                         )}
                       </div>

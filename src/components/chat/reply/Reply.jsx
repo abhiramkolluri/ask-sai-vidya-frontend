@@ -11,7 +11,7 @@ import { MdGroupAdd } from "react-icons/md";
 import { FaSpinner } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { apiRoute, submitFeedback } from "../../../helpers/apiRoute";
-import { formatCollection } from "../../../helpers/formatCollection";
+import { citationDate, citationSource } from "../../../helpers/citationLine";
 import { normalizeSelectionText, getSelectionTextInContainer } from "../../../helpers/highlightUtils";
 
 import Feedback from "../../feedback/Feedback";
@@ -311,7 +311,7 @@ export default function Reply({
       title: discourseTitle,
       content: citation.content,
       source_url: `/blog/${citation._id}`,
-      source_citation: `${citation.date} - ${citation.collection}`,
+      source_citation: `${citationDate(citation)} - ${citation.collection}`,
       highlights: highlightsArray,
     };
 
@@ -380,7 +380,7 @@ export default function Reply({
         title: discourseTitle,
         content: citation.content,
         source_url: `/blog/${citation._id}`,
-        source_citation: `${citation.date} - ${citation.collection}`,
+        source_citation: `${citationDate(citation)} - ${citation.collection}`,
       };
       const saved = await onSaveDiscourse(discourseData, question);
       if (saved) {
@@ -572,17 +572,11 @@ export default function Reply({
                             <span className="font-bold text-primary">{item.title}</span>
                           </p>
                           <p className="text-sm sm:text-lg text-gray-600 mt-0.5">
-                            {formatCollection(item.collection)}
-                            {/* Listing route passes chapter_index (0-based) so an
-                                ordered enumeration reads like a table of contents. */}
-                            {item.chapter_index != null && (
-                              <span className="text-gray-500">
-                                {" · Chapter "}
-                                {item.chapter_index + 1}
-                              </span>
-                            )}
+                            {citationSource(item)}
                           </p>
-                          <p className="text-sm italic text-gray-500">{item.date}</p>
+                          {citationDate(item) && (
+                            <p className="text-sm italic text-gray-500">{citationDate(item)}</p>
+                          )}
 
                           {/* The answering quote, verified by the grader. While a
                               two-phase search is still verifying (`pending`), we
@@ -792,7 +786,7 @@ export default function Reply({
                     </p>
                     {feedbackItem.collection && (
                       <p className="text-base text-gray-600">
-                        {formatCollection(feedbackItem.collection)}
+                        {citationSource(feedbackItem)}
                       </p>
                     )}
                     {feedbackItem.best_sentence && (

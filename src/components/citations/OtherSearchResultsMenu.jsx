@@ -3,6 +3,7 @@ import { IoCalendar, IoChevronDown } from "react-icons/io5";
 import { IoMdList } from "react-icons/io";
 import { MdClose, MdOutlineAutoStories } from "react-icons/md";
 import { Link } from "react-router-dom";
+import { citationDate, citationSource } from "../../helpers/citationLine";
 
 function OtherSearchResultsToggleButton({ isOpen, onClick, totalCount }) {
   return (
@@ -159,13 +160,13 @@ export default function OtherSearchResultsMenu({
                       {c.collection && (
                         <div className="flex gap-2 items-center text-xs text-gray-500">
                           <IoMdList size={14} className="text-orange-400 shrink-0" />
-                          <span>{c.collection.replace(/(\d)(Disc\.)/g, "$1 $2")}</span>
+                          <span>{citationSource(c)}</span>
                         </div>
                       )}
-                      {c.date && (
+                      {citationDate(c) && (
                         <div className="flex gap-2 items-center text-xs text-gray-500">
                           <IoCalendar size={14} className="text-orange-400 shrink-0" />
-                          <span>{c.date}</span>
+                          <span>{citationDate(c)}</span>
                         </div>
                       )}
                     </div>
