@@ -5,6 +5,7 @@ import Login from "../../components/login/Login";
 import Signup from "../../components/signup/Signup";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
+import { getReturnTo } from "../../helpers/returnTo";
 
 export default function Signin({ showLogin = false }) {
   const location = useLocation();
@@ -12,6 +13,7 @@ export default function Signin({ showLogin = false }) {
   const { login: loginUser } = useAuth();
 
   const isLoginPage = location.pathname === "/signin";
+  const openingGroup = getReturnTo().includes("group=");
 
   // Handle OAuth callback
   useEffect(() => {
@@ -34,8 +36,8 @@ export default function Signin({ showLogin = false }) {
         // dropping them here leaves the signed-in name blank.
         loginUser({ email: user.email, token, isGoogleLogin: true, user });
 
-        // Redirect to home
-        navigate('/home', { replace: true });
+        // Back to the link they followed, or home
+        navigate(getReturnTo(), { replace: true });
       } catch (err) {
         alert('Failed to process login. Please try again.');
       }
@@ -87,6 +89,14 @@ export default function Signin({ showLogin = false }) {
                 Sign in to save your questions, discourses, and highlights.
               </p>
             </div>
+            {openingGroup && (
+              <div className="mb-4 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-gray-700" role="status">
+                <p className="font-semibold text-gray-900">Sign in to open your study group</p>
+                <p className="mt-1">
+                  New here? Continue with Google or sign up, using the email address your invitation was sent to.
+                </p>
+              </div>
+            )}
             <div className="w-full flex">
               <div
                 className={` w-full transition-all ease-in flex justify-center items-center py-4 text-lg font-bold ${isLoginPage

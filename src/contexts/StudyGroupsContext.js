@@ -41,6 +41,7 @@ export const StudyGroupsProvider = ({ children }) => {
   const [groups, setGroups] = useState([]);
   const [invites, setInvites] = useState([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
+  const [groupsLoaded, setGroupsLoaded] = useState(false); // first load finished
   const [me, setMe] = useState(null); // {email, username, display_name, ...}
   const [seen, setSeen] = useState({});
   const [toasts, setToasts] = useState([]);
@@ -92,6 +93,7 @@ export const StudyGroupsProvider = ({ children }) => {
       if (e.status !== 401) console.error("Failed to load study groups:", e);
     } finally {
       setLoadingGroups(false);
+      setGroupsLoaded(true);
     }
   }, [api, signedIn]);
 
@@ -108,6 +110,7 @@ export const StudyGroupsProvider = ({ children }) => {
     if (!signedIn) {
       setGroups([]);
       setInvites([]);
+      setGroupsLoaded(false);
       setMe(null);
       return undefined;
     }
@@ -202,6 +205,7 @@ export const StudyGroupsProvider = ({ children }) => {
     groups,
     invites,
     loadingGroups,
+    groupsLoaded,
     loadGroups,
     me,
     setMe,

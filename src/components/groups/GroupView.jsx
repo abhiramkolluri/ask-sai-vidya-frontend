@@ -24,16 +24,21 @@ const SUBTABS = [
 export default function GroupView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const groupId = searchParams.get("group");
+  const { invites, groupsLoaded } = useStudyGroups();
+  const invite = groupId && invites.find((inv) => inv.id === groupId);
+  const showOverview = () => setSearchParams({ tab: "groups" });
   return (
     <div className="relative isolate h-full overflow-hidden">
       <DecorativeBackground />
       <div className="h-full overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
-        {groupId ? (
-          <GroupDetail
-            key={groupId}
-            groupId={groupId}
-            onBack={() => setSearchParams({ tab: "groups" })}
-          />
+        {groupId && !groupsLoaded ? (
+          // Until the invites are in, a pending invitee's group would show as
+          // "doesn't exist": the API hides groups from non-members.
+          <div className="flex justify-center py-16"><FaSpinner className="animate-spin text-orange-400" size={28} /></div>
+        ) : invite ? (
+          <GroupInvitation key={groupId} invite={invite} onBack={showOverview} />
+        ) : groupId ? (
+          <GroupDetail key={groupId} groupId={groupId} onBack={showOverview} />
         ) : (
           <GroupsOverview onOpen={(id) => setSearchParams({ tab: "groups", group: id })} />
         )}
@@ -140,6 +145,49 @@ function GroupsOverview({ onOpen }) {
   );
 }
 
+// ─── An invitation, opened from its link ───────────────────────────────────────
+
+function GroupInvitation({ invite, onBack }) {
+  const { respondToInvite, notify } = useStudyGroups();
+  const [busy, setBusy] = useState(false);
+
+  // Accepting drops the invite from the list, so GroupView then shows the group.
+  const respond = async (accept) => {
+    setBusy(true);
+    try {
+      await respondToInvite(invite.id, accept);
+      if (!accept) onBack();
+    } catch (e) {
+      notify(e.message, { tone: "error" });
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto flex max-w-xl flex-col gap-5">
+      <button type="button" onClick={onBack} className="flex w-fit items-center gap-1 text-sm text-gray-500 hover:text-[#BC5B01]">
+        <MdArrowBack size={16} /> All study groups
+      </button>
+      <div className="flex flex-col items-center gap-4 rounded-2xl border border-orange-100 bg-white p-6 text-center shadow-sm sm:p-8">
+        <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-[#BC5B01]">
+          <MdGroups size={32} />
+        </span>
+        <div>
+          <p className="text-[15px] text-gray-600">
+            {invite.invited_by_name ? `${invite.invited_by_name} invited you to join` : "You're invited to join"}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold text-gray-900" style={{ fontFamily: "'EB Garamond', serif" }}>{invite.name}</h1>
+          {invite.description && <p className="mt-2 text-[15px] text-gray-600">{invite.description}</p>}
+        </div>
+        <div className="flex gap-2">
+          <SecondaryButton disabled={busy} onClick={() => respond(false)}>Decline</SecondaryButton>
+          <PrimaryButton disabled={busy} onClick={() => respond(true)}>Join group</PrimaryButton>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── One group ─────────────────────────────────────────────────────────────────
 
 function GroupDetail({ groupId, onBack }) {
@@ -171,12 +219,12 @@ function GroupDetail({ groupId, onBack }) {
       setError("");
       markSeen(groupId, act.last_activity_at || g.last_activity_at);
     } catch (e) {
-      if (e.status === 404) setError("This study group doesn't exist, or you're not a member.");
+      if (e.status === 404) setError(`This study group doesn't exist, or you're not a member. You're signed in as ${user?.email}.`);
       else if (e.status !== 401 && !loadedOnce.current) setError(e.message);
     } finally {
       loadedOnce.current = true;
     }
-  }, [api, groupId, markSeen]);
+  }, [api, groupId, markSeen, user?.email]);
 
   useEffect(() => {
     refresh();
@@ -563,6 +611,8 @@ function InviteDialog({ open, onClose, groupId, onInvited }) {
   const { api, notify } = useStudyGroups();
   const [query, setQuery] = useState("");
   const [match, setMatch] = useState(null); // null | {username, display_name} | "none"
+  // People without an account can be invited by email.
+  const looksLikeEmail = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(query.trim());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -598,7 +648,7 @@ function InviteDialog({ open, onClose, groupId, onInvited }) {
     setError("");
     try {
       const member = await api(`groups/${groupId}/invites`, { method: "POST", body: { q } });
-      notify(`Invited ${member.display_name || q}. They'll see the invitation when they next open Ask Sai Vidya.`);
+      notify(`Invited ${member.display_name || q}. We're emailing them a link to join.`);
       onInvited?.();
       onClose();
     } catch (err) {
@@ -631,12 +681,15 @@ function InviteDialog({ open, onClose, groupId, onInvited }) {
           </p>
         )}
         {match === "none" && (
-          <p className="text-sm text-gray-500">No Ask Sai Vidya user with that username or email. They need an account first.</p>
+          <p className="text-sm text-gray-500">{looksLikeEmail
+              ? "They're new to Ask Sai Vidya. We'll email them a link to sign in and join."
+              : "No Ask Sai Vidya user with that username. To invite someone new, enter their email address."}
+          </p>
         )}
         {error && <p className="text-sm text-red-600">{error}</p>}
         <div className="flex justify-end gap-3">
           <SecondaryButton onClick={onClose}>Cancel</SecondaryButton>
-          <PrimaryButton type="submit" disabled={!query.trim() || saving || match === "none"}>
+          <PrimaryButton type="submit" disabled={!query.trim() || saving || (match === "none" && !looksLikeEmail)}>
             {saving ? "Inviting…" : "Send invite"}
           </PrimaryButton>
         </div>
