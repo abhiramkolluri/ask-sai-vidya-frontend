@@ -37,6 +37,12 @@ export function describeActivity(a) {
       return `${who} shared the conversation "${a.summary}"`;
     case "removed_thread":
       return `${who} removed the conversation "${a.summary}"`;
+    case "added_file":
+      return `${who} uploaded "${a.summary}"`;
+    case "removed_file":
+      return `${who} deleted the file "${a.summary}"`;
+    case "created_folder":
+      return `${who} created the folder "${a.summary}"`;
     default:
       return `${who} made a change`;
   }

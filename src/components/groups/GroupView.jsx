@@ -3,10 +3,11 @@ import { Link, useSearchParams } from "react-router-dom";
 import { FaSpinner } from "react-icons/fa";
 import { GoArrowUpRight } from "react-icons/go";
 import { BsTrash, BsChatLeftDots } from "react-icons/bs";
-import { MdGroups, MdAdd, MdPersonAdd, MdOutlineAutoStories, MdHistory, MdArrowBack } from "react-icons/md";
+import { MdGroups, MdAdd, MdPersonAdd, MdOutlineAutoStories, MdHistory, MdArrowBack, MdSlideshow } from "react-icons/md";
 import DecorativeBackground from "../common/DecorativeBackground";
 import Modal, { PrimaryButton, SecondaryButton } from "./Modal";
 import CreateGroupDialog from "./CreateGroupDialog";
+import GroupFiles from "./GroupFiles";
 import { useAuth } from "../../contexts/AuthContext";
 import { useStudyGroups, splitSavedTitle } from "../../contexts/StudyGroupsContext";
 import { formatCollection } from "../../helpers/formatCollection";
@@ -18,6 +19,7 @@ export const GROUP_POLL_MS = 15000;
 const SUBTABS = [
   { key: "discourses", label: "Discourses", icon: MdOutlineAutoStories },
   { key: "threads", label: "Conversations", icon: BsChatLeftDots },
+  { key: "slides", label: "Slides", icon: MdSlideshow },
   { key: "activity", label: "Activity", icon: MdHistory },
 ];
 
@@ -359,7 +361,7 @@ function GroupDetail({ groupId, onBack }) {
             key={key}
             type="button"
             onClick={() => setTab(key)}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+            className={`flex flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-xs sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm font-medium transition-colors ${
               tab === key ? "bg-[#BC5B01] text-white" : "text-gray-600 hover:bg-orange-50 hover:text-[#BC5B01]"
             }`}
           >
@@ -407,6 +409,15 @@ function GroupDetail({ groupId, onBack }) {
               action: () => run(() => api(`groups/${groupId}/threads/${t.id}`, { method: "DELETE" })),
             })
           }
+        />
+      )}
+
+      {tab === "slides" && (
+        <GroupFiles
+          groupId={groupId}
+          isOwner={isOwner}
+          myEmail={myEmail}
+          lastActivity={activity[0]?.id || activity[0]?.created_at}
         />
       )}
 
