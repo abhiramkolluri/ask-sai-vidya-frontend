@@ -129,9 +129,9 @@ export function HighlightCard({
           )}
         </div>
 
-        {(onAddToGroup || (onEditComment && variant === "comment" && !editing)) && (
+        {(onAddToGroup || (onEditComment && highlight.can_edit !== false && variant === "comment" && !editing)) && (
           <div className="flex flex-col gap-1 flex-shrink-0">
-            {onEditComment && variant === "comment" && !editing && (
+            {onEditComment && highlight.can_edit !== false && variant === "comment" && !editing && (
               <button
                 type="button"
                 onClick={(e) => {
@@ -162,7 +162,7 @@ export function HighlightCard({
             )}
           </div>
         )}
-        {onRemoveHighlight && (
+        {onRemoveHighlight && highlight.can_remove !== false && (
           <button
             onClick={(e) => {
               e.stopPropagation();
