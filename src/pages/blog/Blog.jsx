@@ -68,6 +68,7 @@ const mapGroupAnnotation = (a) => ({
   comment: a.comment,
   timestamp: a.updated_at || a.created_at,
   author_name: a.author_name,
+  author_email: a.author_email,
   edited_by_name: a.edited_by_name,
 });
 
@@ -89,7 +90,16 @@ function seriesHref(post, nav) {
   return `/home?${p.toString()}`;
 }
 
+// A discourse's group copy and personal copy (or two groups' copies) are the
+// same route, so React would reuse one page's state for the other. Late group
+// updates could then be saved over someone's private notes. A key per copy gives
+// each its own state.
 export default function Blog() {
+  const [searchParams] = useSearchParams();
+  return <BlogPage key={`${searchParams.get("group") || ""}/${searchParams.get("gd") || ""}`} />;
+}
+
+function BlogPage() {
   const { slugId } = useParams();
   const { state } = useLocation();
   const { user } = useAuth();
@@ -120,6 +130,9 @@ export default function Blog() {
     notify,
   } = useStudyGroups();
   const [groupError, setGroupError] = useState("");
+  // Set once the server confirms that this member can open this discourse in
+  // this group. Nothing is written to the group before that.
+  const [groupReady, setGroupReady] = useState(false);
   const groupInfo = groupMode ? myGroups.find((g) => g.id === groupId) : null;
 
   // Use saved discourses from context
@@ -246,13 +259,23 @@ export default function Blog() {
     if (!groupMode) return;
     try {
       const gd = await groupApi(`groups/${groupId}/discourses/${groupDiscourseId}`);
+      if ((gd.link || `/blog/${gd.article_uuid}`) !== `/blog/${slugId}`) {
+        setHighlights([]);
+        setGroupReady(false);
+        setGroupError("This link points to a different discourse in the group.");
+        return;
+      }
       setHighlights((gd.annotations || []).map(mapGroupAnnotation));
+      setGroupReady(true);
       setGroupError("");
     } catch (e) {
-      if (e.status === 404) setGroupError("This discourse isn't in that study group, or you're not a member.");
-      else if (e.status !== 401) console.error("Failed to load group annotations:", e);
+      if (e.status === 404) {
+        setHighlights([]);
+        setGroupReady(false);
+        setGroupError("This discourse isn't in that study group, or you're not a member.");
+      } else if (e.status !== 401) console.error("Failed to load group annotations:", e);
     }
-  }, [groupMode, groupApi, groupId, groupDiscourseId]);
+  }, [groupMode, groupApi, groupId, groupDiscourseId, slugId]);
 
   useEffect(() => {
     if (!groupMode) return undefined;
@@ -458,6 +481,10 @@ export default function Blog() {
   };
 
   const addGroupAnnotation = async (text, comment) => {
+    if (!groupReady) {
+      notify(groupError || "Still opening the group's copy. Please try again in a moment.", { tone: "error" });
+      return false;
+    }
     try {
       const a = await groupApi(`groups/${groupId}/discourses/${groupDiscourseId}/annotations`, {
         method: "POST",
@@ -472,7 +499,7 @@ export default function Blog() {
   };
 
   // Edit a comment in place. Personal: rewrite the saved highlights array.
-  // Group: any member may edit any comment (the card shows who did).
+  // Group: only the author can (enforced by the server).
   const handleEditComment = async (highlight, newText) => {
     if (groupMode) {
       try {
@@ -1142,6 +1169,7 @@ export default function Blog() {
 
         {/* Text Highlight Popover */}
         <TextHighlightPopover
+          audience={groupMode ? `Shared with ${groupInfo?.name || "your group"}` : "Only you can see this"}
           visible={showHighlightPopover}
           position={popoverPosition}
           selectedTextPreview={selectedText || pinnedSelectedTextRef.current}
@@ -1168,13 +1196,21 @@ export default function Blog() {
             {user?.token && (
               <div className="flex justify-start">
                 <HighlightsSidebar
-                  highlights={highlights}
+                  highlights={
+                    groupMode
+                      ? highlights.map((h) => ({
+                          ...h,
+                          can_edit: h.author_email === user.email,
+                          can_remove: h.author_email === user.email || groupInfo?.role === "owner",
+                        }))
+                      : highlights
+                  }
                   onHighlightClick={handleHighlightClick}
                   onRemoveHighlight={handleRemoveHighlight}
                   activeHighlightId={activeHighlightId}
                   onAddToGroup={groupMode ? undefined : addHighlightToGroup}
                   onEditComment={handleEditComment}
-                  title={groupMode ? "Group highlights & comments" : undefined}
+                  title={groupMode ? "Group highlights & comments" : "My highlights & comments"}
                 />
               </div>
             )}

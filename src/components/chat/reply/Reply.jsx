@@ -480,6 +480,7 @@ export default function Reply({
     <div className="w-full mx-2 mb-6 last:mb-0">
       {/* Text Highlight Popover */}
       <TextHighlightPopover
+        audience="Only you can see this"
         visible={showHighlightPopover}
         position={popoverPosition}
         selectedTextPreview={selectedText}

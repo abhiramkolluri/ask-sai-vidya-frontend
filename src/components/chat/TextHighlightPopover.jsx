@@ -1,8 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { MdHighlight, MdOutlineComment, MdClose, MdGroupAdd } from 'react-icons/md';
 
-function ActionButtons({ onHighlight, onComment, onAddToGroup, className = '' }) {
+function Audience({ text }) {
+  return text ? <p className="truncate px-3 pt-1.5 text-center text-[11px] text-gray-500">{text}</p> : null;
+}
+
+function ActionButtons({ onHighlight, onComment, onAddToGroup, audience, className = '' }) {
   return (
+    <>
+    <Audience text={audience} />
     <div className={`flex items-center gap-1 p-1 ${className}`}>
       <button
         type="button"
@@ -41,6 +47,7 @@ function ActionButtons({ onHighlight, onComment, onAddToGroup, className = '' })
         </>
       )}
     </div>
+    </>
   );
 }
 
@@ -54,6 +61,7 @@ function CommentForm({
   hideCloseButton = false,
   saving = false,
   saveError = '',
+  audience,
 }) {
   return (
     <div className={`p-3 w-full lg:w-80 ${className}`}>
@@ -70,6 +78,8 @@ function CommentForm({
           </button>
         )}
       </div>
+
+      {audience && <p className="mb-1.5 truncate text-[12px] text-gray-500">{audience}</p>}
 
       <textarea
         ref={textareaRef}
@@ -131,6 +141,8 @@ export default function TextHighlightPopover({
   // Optional: (passage) => void. Adds a "To group" action that copies the
   // selected passage (as a highlight) into a study group.
   onAddToGroup,
+  // Optional: who will see it, e.g. "Only you can see this".
+  audience = '',
 }) {
   const [comment, setComment] = useState(initialComment);
   const [isCommentMode, setIsCommentMode] = useState(showCommentInput);
@@ -340,6 +352,7 @@ export default function TextHighlightPopover({
                 Drag the handles to adjust your selection, then tap an action.
               </p>
               <ActionButtons
+          audience={audience}
                 onHighlight={handleHighlightClick}
                 onComment={handleCommentButtonClick}
                 onAddToGroup={onAddToGroup ? handleAddToGroupClick : undefined}
@@ -348,6 +361,7 @@ export default function TextHighlightPopover({
             </>
           ) : (
             <CommentForm
+          audience={audience}
               comment={comment}
               setComment={setComment}
               textareaRef={textareaRef}
@@ -382,12 +396,14 @@ export default function TextHighlightPopover({
           <div className="bg-white rounded-lg shadow-2xl border border-gray-200">
             {!isCommentMode ? (
               <ActionButtons
+          audience={audience}
                 onHighlight={handleHighlightClick}
                 onComment={handleCommentButtonClick}
                 onAddToGroup={onAddToGroup ? handleAddToGroupClick : undefined}
               />
             ) : (
               <CommentForm
+          audience={audience}
                 comment={comment}
                 setComment={setComment}
                 textareaRef={textareaRef}
