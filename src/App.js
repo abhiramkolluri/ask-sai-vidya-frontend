@@ -1,5 +1,5 @@
 import React from "react";
-import { Routes, Route, Outlet, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "react-query";
 // import { ReactQueryDevtools } from "react-query/devtools";
 
@@ -13,7 +13,8 @@ import NewPassword from "./pages/password/reset/NewPassword";
 import Blog from "./pages/blog/Blog";
 import ErrorPage from "./components/error/ErrorPage";
 import UserList from "./components/UserList/UserList";
-import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import { AuthProvider } from "./contexts/AuthContext";
+import { PrivateRoute, ProtectedRoute } from "./components/auth/RouteGuards";
 import { SavedDiscoursesProvider } from "./contexts/SavedDiscoursesContext";
 import { StudyGroupsProvider } from "./contexts/StudyGroupsContext";
 import AddToGroupDialog from "./components/groups/AddToGroupDialog";
@@ -61,16 +62,5 @@ function App() {
     </div>
   );
 }
-
-const PrivateRoute = () => {
-  const { user } = useAuth();
-  return user ? <Outlet /> : <Navigate to="/signin" />;
-};
-
-// ProtectedRoute component for auth routes
-const ProtectedRoute = ({ children }) => {
-  const { user } = useAuth();
-  return !user ? <Outlet /> : <Navigate to="/home" />;
-};
 
 export default App;
