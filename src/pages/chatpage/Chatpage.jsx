@@ -12,6 +12,14 @@ import { useSavedDiscourses } from "../../contexts/SavedDiscoursesContext";
 import { apiRoute } from "../../helpers/apiRoute";
 // import Feedback from "../../components/feedback/Feedback";
 
+// The thread on screen, kept outside the component so it survives in-app
+// navigation (opening a discourse and coming back remounts this page) but not a
+// fresh page load, which should start on a new thread. Tied to the session token
+// so signing in again also starts fresh.
+let openThread = { token: null, id: null };
+
+const isEmptyThread = (thread) => !thread.messages || thread.messages.length === 0;
+
 const Chatpage = () => {
   const [newChat, setNewChat] = useState(null);
   const [selectedThreadId, setSelectedThreadId] = useState(null);
@@ -86,13 +94,18 @@ const Chatpage = () => {
         const chatThreads = await response.json();
         setThreads(chatThreads);
 
-        // If user has existing chats, select the most recent one. Otherwise
-        // create and select an empty chat so there is always a valid
+        // Start on a new thread, unless the user is coming back from a page
+        // inside the app, where they expect the thread they left. Reuse an
+        // unused empty thread before creating one, so opening the site doesn't
+        // pile up "New Chat" entries. Either way there is always a valid
         // selectedThreadId before the user's first question (prevents the
         // loadMessages effect from wiping the first answer).
-        if (chatThreads.length > 0) {
-          setThreads(chatThreads);
-          setSelectedThreadId(chatThreads[0].id);
+        const returningTo =
+          openThread.token === user.token &&
+          chatThreads.find((thread) => thread.id === openThread.id);
+        const startOn = returningTo || chatThreads.find(isEmptyThread);
+        if (startOn) {
+          setSelectedThreadId(startOn.id);
         } else {
           const newThread = await createNewChatThread();
           setSelectedThreadId(newThread.id);
@@ -213,6 +226,13 @@ const Chatpage = () => {
       setSelectedThreadId(null);
     }
   }, [user]);
+
+  // Remember the open thread for when the user comes back to this page.
+  useEffect(() => {
+    if (user?.token && selectedThreadId) {
+      openThread = { token: user.token, id: selectedThreadId };
+    }
+  }, [user, selectedThreadId]);
 
   // Create initial chat if no threads exist and user is not logged in
   useEffect(() => {
@@ -423,7 +443,10 @@ const Chatpage = () => {
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
-  }, [selectedThreadId]);
+    // `threads` must be a dependency: without it this handler keeps the list from
+    // when the thread was selected, still sees it as empty after the first
+    // question, and deletes the conversation when the tab closes.
+  }, [selectedThreadId, threads, user]);
 
   const navTabs = [
     { key: "chat", label: "Questions", shortLabel: "Questions" },
