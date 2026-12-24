@@ -6,7 +6,7 @@ import {
 } from "react-icons/md";
 import Modal, { PrimaryButton, SecondaryButton } from "./Modal";
 import { useStudyGroups } from "../../contexts/StudyGroupsContext";
-import { timeAgo } from "./activityText";
+import { timeAgo } from "./timeAgo";
 
 // Slides shared in a group, in folders. Files go straight between the browser
 // and storage using short-lived links from the backend (group_files.py).
@@ -192,7 +192,8 @@ export default function GroupFiles({ groupId, isOwner, myEmail, lastActivity }) 
               name={f.name}
               detail={describeContents(data, f.id)}
               onOpen={() => setOpenFolderId(f.id)}
-              canChange={isOwner || f.created_by === myEmail}
+              canEdit={isOwner || f.created_by === myEmail}
+              canDelete={isOwner}
               onEdit={() => setDialog({ kind: "folder", item: f })}
               onDelete={() => setDialog({ kind: "delete", item: f, isFolder: true })}
             />
@@ -205,7 +206,8 @@ export default function GroupFiles({ groupId, isOwner, myEmail, lastActivity }) 
               detail={`${formatSize(f.size)} · ${f.uploaded_by_name || f.uploaded_by} · ${timeAgo(f.uploaded_at)}`}
               onOpen={() => openFile(f)}
               onDownload={() => openFile(f, true)}
-              canChange={isOwner || f.uploaded_by === myEmail}
+              canEdit={isOwner || f.uploaded_by === myEmail}
+              canDelete={isOwner}
               onEdit={() => setDialog({ kind: "file", item: f })}
               onDelete={() => setDialog({ kind: "delete", item: f })}
             />
@@ -268,7 +270,7 @@ function describeContents({ folders, files }, id) {
   return inside ? `${count(inside, "folder")}, ${slides}` : slides;
 }
 
-function Row({ icon: Icon, name, detail, onOpen, onDownload, canChange, onEdit, onDelete }) {
+function Row({ icon: Icon, name, detail, onOpen, onDownload, canEdit, canDelete, onEdit, onDelete }) {
   const action = "shrink-0 rounded p-2 text-gray-400 hover:bg-orange-50 hover:text-[#BC5B01]";
   return (
     <li className="flex items-center gap-1 rounded-xl border border-gray-100 bg-white p-3 shadow-sm hover:border-orange-200 sm:p-4">
@@ -284,15 +286,15 @@ function Row({ icon: Icon, name, detail, onOpen, onDownload, canChange, onEdit, 
           <MdFileDownload size={18} />
         </button>
       )}
-      {canChange && (
-        <>
-          <button type="button" onClick={onEdit} className={action} aria-label={`Edit ${name}`} title={onDownload ? "Rename or move" : "Rename"}>
-            <MdEdit size={17} />
-          </button>
-          <button type="button" onClick={onDelete} className="shrink-0 rounded p-2 text-red-500 hover:bg-red-50" aria-label={`Delete ${name}`} title="Delete">
-            <BsTrash size={15} />
-          </button>
-        </>
+      {canEdit && (
+        <button type="button" onClick={onEdit} className={action} aria-label={`Edit ${name}`} title={onDownload ? "Rename or move" : "Rename"}>
+          <MdEdit size={17} />
+        </button>
+      )}
+      {canDelete && (
+        <button type="button" onClick={onDelete} className="shrink-0 rounded p-2 text-red-500 hover:bg-red-50" aria-label={`Delete ${name}`} title="Delete">
+          <BsTrash size={15} />
+        </button>
       )}
     </li>
   );
