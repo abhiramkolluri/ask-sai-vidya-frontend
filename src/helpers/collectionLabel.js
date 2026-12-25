@@ -1,6 +1,7 @@
 // A collection's name wherever one is shown:
-//   "Sathya Sai Speaks, Volume 11", "Summer Showers 1976", "Prema Vahini"
-export function collectionLabel({ book, volume, year, undated }) {
+//   "Sathya Sai Speaks, Volume 11", "Summer Showers 1976", "Prema Vahini", or a topic's own name
+export function collectionLabel({ book, topic, volume, year, undated }) {
+  if (topic) return topic;
   if (volume) return `${book}, Volume ${volume}`;
   if (year) return `${book} ${year}`;
   if (undated) return `${book}, undated`;

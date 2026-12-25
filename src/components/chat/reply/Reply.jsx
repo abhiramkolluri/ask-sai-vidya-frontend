@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
   IoCopyOutline,
+  IoDocumentTextOutline,
   IoLinkOutline,
   IoThumbsDownOutline,
   IoThumbsUpOutline,
@@ -22,6 +23,8 @@ import FollowUpQuestions from "../../followups/FollowUpQuestions";
 import StagedLotusLoader from "../../common/StagedLotusLoader";
 import SearchGuidance from "./SearchGuidance";
 import { buildSummaryLine } from "./traceSummary";
+import ExportDialog from "../../export/ExportDialog";
+import { sourcesFromCitations } from "../../export/useExport";
 
 // Question words that keep a short query on the semantic route — a subset of the
 // backend's list (search/query_planning.py::is_keyword_query), enough for the
@@ -72,6 +75,7 @@ export default function Reply({
   const [showFeedbackModal, setshowFeedbackModal] = useState(false);
   const [feedbackType, setFeedbackType] = useState(null); // 'up' or 'down'
   const [feedbackItem, setFeedbackItem] = useState(null); // the discourse feedback is for
+  const [showExport, setShowExport] = useState(false);
 
   // Text selection and highlighting state
   const [showHighlightPopover, setShowHighlightPopover] = useState(false);
@@ -708,6 +712,31 @@ export default function Reply({
           {/* Weak-but-nonempty results → a quiet one-line refinement tip under the
               cards (SearchGuidance renders nothing when the result was strong). */}
           {reply?.citations?.length > 0 && <SearchGuidance trace={reply.trace} />}
+          {/* Export only verified results — pending (phase-1) cards carry no
+              quotes yet and must never be presented as answers. */}
+          {!pending && citations.length > 0 && (
+            <div className="mt-3 flex justify-end">
+              <button
+                type="button"
+                onClick={() => (user?.token ? setShowExport(true) : navigate("/signin"))}
+                title={user?.token ? "Create a PowerPoint or Word file from these discourses" : "Sign in to export"}
+                className="flex items-center gap-2 rounded-lg border border-orange-200/80 bg-white px-3 py-2 text-base text-gray-800 transition-all hover:border-orange-500 hover:bg-orange-50"
+              >
+                <IoDocumentTextOutline size={16} className="text-[#BC5B01]" />
+                Create slides or a document
+              </button>
+            </div>
+          )}
+          {showExport && (
+            <ExportDialog
+              open={showExport}
+              onClose={() => setShowExport(false)}
+              sources={sourcesFromCitations(citations)}
+              topic={question}
+              token={user?.token}
+              sourceLabel={`From ${citations.length} discourse${citations.length === 1 ? "" : "s"} for \u201c${question}\u201d`}
+            />
+          )}
           {(reply?.citations?.length > 0 || hasNoAnswer) && (
             <div className="mt-4 pt-4 border-t border-orange-100/60">
               {followUps && followUps.length > 0 ? (

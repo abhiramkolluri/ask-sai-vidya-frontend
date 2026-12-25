@@ -36,14 +36,14 @@ export function useDiscourseSearchIndex(enabled) {
 //
 // Not cached like the catalog hooks: this is a live search, and the 6h
 // staleTime used for the collections index would be wrong for it.
-export function useScopedCollectionSearch(query, { book, volume, year }) {
+export function useScopedCollectionSearch(query, { book, topic, volume, year }) {
   const trimmed = (query || "").trim();
-  const filters = { book };
+  const filters = topic ? { topic } : { book };
   if (volume) filters.volume = Number(volume);
   if (year) filters.year_start = Number(year);
 
   return useQuery(
-    ["scopedCollectionSearch", book, volume, year, trimmed],
+    ["scopedCollectionSearch", book, topic, volume, year, trimmed],
     async () => {
       const response = await fetch(apiRoute("search"), {
         method: "POST",
@@ -55,23 +55,23 @@ export function useScopedCollectionSearch(query, { book, volume, year }) {
     },
     // Only fires once there is something to search for, keeping this off the
     // initial render path the same way useDiscourseSearchIndex does.
-    { enabled: Boolean(book && trimmed), retry: 1, keepPreviousData: true }
+    { enabled: Boolean((book || topic) && trimmed), retry: 1, keepPreviousData: true }
   );
 }
 
-export function useCollectionChapters(book, volume, year, undated) {
+export function useCollectionChapters(book, volume, year, undated, topic) {
   // Query string (never path segments) so book names with spaces/apostrophes
   // survive the API Gateway proxy unmangled.
-  const params = new URLSearchParams({ book: book || "" });
+  const params = new URLSearchParams(topic ? { topic } : { book: book || "" });
   if (volume) params.set("volume", volume);
   if (year) params.set("year", year);
   if (undated) params.set("undated", "1");
 
   return useQuery(
-    ["collectionChapters", book, volume, year, Boolean(undated)],
+    ["collectionChapters", book, volume, year, Boolean(undated), topic || null],
     () => fetchJson(apiRoute(`collections/chapters?${params.toString()}`)),
     // retry: false — a 404 (unknown book in the URL) should show the error
     // state immediately, not after react-query's default retry backoff.
-    { enabled: Boolean(book), staleTime: STALE_MS, retry: false }
+    { enabled: Boolean(book || topic), staleTime: STALE_MS, retry: false }
   );
 }

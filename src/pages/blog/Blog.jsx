@@ -111,10 +111,11 @@ function BlogPage() {
   // so chapter navigation survives refresh.
   const [searchParams] = useSearchParams();
   const navBook = searchParams.get("book");
+  const navTopic = navBook ? null : searchParams.get("topic");
   const navVolume = searchParams.get("volume");
   const navYear = searchParams.get("year");
   const navUndated = searchParams.get("undated") === "1";
-  const { data: chaptersData } = useCollectionChapters(navBook, navVolume, navYear, navUndated);
+  const { data: chaptersData } = useCollectionChapters(navBook, navVolume, navYear, navUndated, navTopic);
 
   // Study-group mode (?group=<id>&gd=<group discourse id>): highlights and
   // comments come from — and are written to — the group's shared copy instead
@@ -846,7 +847,7 @@ function BlogPage() {
     // Positional prev/next within the collection's chapter list (positional so
     // gaps/duplicates in chapter_index are harmless). idx === -1 (e.g. stale
     // list) degrades to breadcrumb-only.
-    const chapterList = navBook ? chaptersData?.chapters || [] : [];
+    const chapterList = navBook || navTopic ? chaptersData?.chapters || [] : [];
     const chapterIdx = chapterList.findIndex(
       (c) => c.id === post._id || c.id === slugId
     );
@@ -865,9 +866,10 @@ function BlogPage() {
       undated: navUndated,
     });
 
-    const chapterNav = navBook ? (
+    const chapterNav = navBook || navTopic ? (
       <ChapterNavBar
         book={navBook}
+        topic={navTopic}
         volume={navVolume}
         year={navYear}
         undated={navUndated}
@@ -880,17 +882,19 @@ function BlogPage() {
     // Right-edge drawer contents:
     // - From Collections → other discourses in the same book/section
     // - From search → the other matched citations for this question
-    const isCollectionReader = Boolean(navBook && chapterList.length > 0);
+    const isCollectionReader = Boolean((navBook || navTopic) && chapterList.length > 0);
     const sidebarItems = isCollectionReader
       ? chapterList.map((ch) => ({
           _id: ch.id,
           title: ch.title,
-          collection: navBook,
+          collection: navBook || ch.collection,
+          // A topic mixes collections, so each talk shows its whole citation.
+          ...(navTopic && { book: ch.book, volume: ch.volume }),
           date: ch.date || "",
           chapter_index: ch.chapter_index,
         }))
       : citations;
-    const sidebarLabel = isCollectionReader ? "In this collection" : "Citations";
+    const sidebarLabel = isCollectionReader ? (navTopic ? "On this topic" : "In this collection") : "Citations";
     const chaptersQS = searchParams.toString();
 
     // If we arrived here from a chat/search citation, find the matched passage
@@ -1235,6 +1239,22 @@ function BlogPage() {
               )}
             </p>
             {post?.occasion && <p className="mt-0.5 text-[17px] italic text-gray-700">{post.occasion}</p>}
+            {post?.topics?.length > 0 && (
+              <p className="mt-1 text-[17px] text-gray-700">
+                Topics:{" "}
+                {post.topics.map((topic, i) => (
+                  <React.Fragment key={topic}>
+                    {i > 0 && ", "}
+                    <Link
+                      to={`/home?${new URLSearchParams({ tab: "collections", topic })}`}
+                      className="underline decoration-orange-300 decoration-1 underline-offset-4 hover:text-primary hover:decoration-primary"
+                    >
+                      {topic}
+                    </Link>
+                  </React.Fragment>
+                ))}
+              </p>
+            )}
           </div>
           {/* Whole tiles of the artwork at full height, so no flower is cut off. */}
           <div
@@ -1476,7 +1496,7 @@ function BlogPage() {
                         <IoMdList size={16} className="mt-0.5 text-orange-400 shrink-0" />
                         <span>
                           {/* In a collection the chapter number already leads the title. */}
-                          {isCollectionReader
+                          {isCollectionReader && !navTopic
                             ? citationLine(c, formatCollection(c.collection))
                             : citationLine(c)}
                         </span>
