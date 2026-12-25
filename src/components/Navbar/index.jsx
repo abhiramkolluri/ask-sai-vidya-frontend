@@ -27,8 +27,10 @@ export default function Navbar({ variant, tabs }) {
 
   return (
     <div
-      className={`w-full ${isBlogVariant ? "bg-transparent" : "bg-white"
-        } px-4 sm:px-8 md:px-12 text-[14px] flex items-center ${tabs ? "justify-between gap-2" : "justify-end"} py-4 sm:py-6 relative min-h-[3.5rem] sm:min-h-[4.5rem]`}>
+      className={`w-full ${isBlogVariant
+          ? "bg-transparent min-h-[3rem]"
+          : "bg-white px-4 sm:px-8 md:px-12 py-4 sm:py-6 min-h-[3.5rem] sm:min-h-[4.5rem]"
+        } text-[14px] flex items-center ${tabs ? "justify-between gap-2" : "justify-end"} relative`}>
       {isBlogVariant ? null : (
         <div className="w-full h-full min-h-[3.5rem] sm:min-h-[4.5rem] bg-gradient-to-r from-primary to-orange-50 absolute inset-0 -z-10"></div>
       )}
@@ -50,17 +52,17 @@ export default function Navbar({ variant, tabs }) {
               <FaRegUser size={18} />
             )}
             <span className="font-bold hidden sm:inline max-w-[120px] md:max-w-none truncate">{getDisplayName()}</span>
-            <span className="cursor-pointer p-1 sm:px-4 relative">
+            <span className={`cursor-pointer relative ${isBlogVariant ? "py-1 pl-1" : "p-1 sm:px-4"}`}>
               <BsChevronDown size={18} />
               {showDropdown ? (
                 <>
                   <div
-                    className="absolute max-w-xs mx-auto rounded bg-white z-50 right-0 sm:right-12 w-[min(200px,calc(100vw-2rem))] mt-4"
+                    className={`absolute max-w-xs mx-auto rounded bg-white z-50 right-0 ${isBlogVariant ? "" : "sm:right-12"} w-[min(200px,calc(100vw-2rem))] mt-4`}
                     style={{
                       boxShadow: "0px 0px 16px 0px #0000001A",
                     }}>
                     <div className="flex w-full relative justify-end">
-                      <div className="relative right-4 -top-2 w-0 h-0 border-l-transparent border-r-transparent border-white border-l-8 border-r-8 border-b-8"></div>
+                      <div className={`relative ${isBlogVariant ? "right-px" : "right-4"} -top-2 w-0 h-0 border-l-transparent border-r-transparent border-white border-l-8 border-r-8 border-b-8`}></div>
                     </div>
 
                     <div className="relative px-3 py-3">

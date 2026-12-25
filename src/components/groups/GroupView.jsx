@@ -10,7 +10,7 @@ import CreateGroupDialog from "./CreateGroupDialog";
 import GroupFiles from "./GroupFiles";
 import { useAuth } from "../../contexts/AuthContext";
 import { useStudyGroups, splitSavedTitle } from "../../contexts/StudyGroupsContext";
-import { citationDate, citationSource } from "../../helpers/citationLine";
+import { citationLine } from "../../helpers/citationLine";
 import { formatCollection } from "../../helpers/formatCollection";
 import { timeAgo } from "./timeAgo";
 
@@ -609,10 +609,10 @@ function ThreadDialog({ thread, onClose }) {
                     to={`/blog/${c._id}`}
                     className="rounded-xl border border-gray-100 p-3 hover:border-orange-200 hover:bg-orange-50/40"
                   >
-                    <p className="text-[14px] font-semibold text-gray-900">{c.title}</p>
+                    <p className="text-[15px] font-semibold text-gray-900">{c.title}</p>
                     {c.collection && (
-                      <p className="text-[12px] text-gray-500">
-                        {[citationSource(c), citationDate(c)].filter(Boolean).join(" · ")}
+                      <p className="text-[14px] text-gray-700">
+                        {citationLine(c)}
                       </p>
                     )}
                     {c.best_sentence && (

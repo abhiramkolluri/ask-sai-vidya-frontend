@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MdHighlight, MdOutlineComment, MdClose, MdGroupAdd } from 'react-icons/md';
 
 function Audience({ text }) {
-  return text ? <p className="truncate px-3 pt-1.5 text-center text-[11px] text-gray-500">{text}</p> : null;
+  return text ? <p className="truncate px-3 pt-1.5 text-center text-[14px] text-gray-700">{text}</p> : null;
 }
 
 function ActionButtons({ onHighlight, onComment, onAddToGroup, audience, className = '' }) {
@@ -17,7 +17,7 @@ function ActionButtons({ onHighlight, onComment, onAddToGroup, audience, classNa
         title="Highlight text"
       >
         <MdHighlight size={18} className="text-orange-500" />
-        <span className="text-sm text-gray-700 font-medium">Highlight</span>
+        <span className="text-base text-gray-700 font-medium">Highlight</span>
       </button>
 
       <div className="w-px h-6 bg-gray-300" />
@@ -29,7 +29,7 @@ function ActionButtons({ onHighlight, onComment, onAddToGroup, audience, classNa
         title="Add comment"
       >
         <MdOutlineComment size={18} className="text-orange-600" />
-        <span className="text-sm text-gray-700 font-medium">Comment</span>
+        <span className="text-base text-gray-700 font-medium">Comment</span>
       </button>
 
       {onAddToGroup && (
@@ -42,7 +42,7 @@ function ActionButtons({ onHighlight, onComment, onAddToGroup, audience, classNa
             title="Add this passage to a study group"
           >
             <MdGroupAdd size={18} className="text-[#BC5B01]" />
-            <span className="text-sm text-gray-700 font-medium whitespace-nowrap">To group</span>
+            <span className="text-base text-gray-700 font-medium whitespace-nowrap">To group</span>
           </button>
         </>
       )}
@@ -66,7 +66,7 @@ function CommentForm({
   return (
     <div className={`p-3 w-full lg:w-80 ${className}`}>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-sm font-medium text-gray-700">Add Comment</span>
+        <span className="text-base font-medium text-gray-700">Add Comment</span>
         {!hideCloseButton && (
           <button
             type="button"
@@ -79,7 +79,7 @@ function CommentForm({
         )}
       </div>
 
-      {audience && <p className="mb-1.5 truncate text-[12px] text-gray-500">{audience}</p>}
+      {audience && <p className="mb-1.5 truncate text-[14px] text-gray-700">{audience}</p>}
 
       <textarea
         ref={textareaRef}
@@ -99,14 +99,14 @@ function CommentForm({
       />
 
       {saveError && (
-        <p className="text-xs text-red-600 mt-2 leading-snug">{saveError}</p>
+        <p className="text-sm text-red-600 mt-2 leading-snug">{saveError}</p>
       )}
 
       <div className="flex justify-end gap-2 mt-2">
         <button
           type="button"
           onClick={onCancel}
-          className="px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 rounded-lg"
+          className="px-3 py-1.5 text-base text-gray-600 hover:bg-gray-100 rounded-lg"
         >
           Cancel
         </button>
@@ -114,7 +114,7 @@ function CommentForm({
           type="button"
           onClick={onSubmit}
           disabled={!comment.trim() || saving}
-          className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-3 py-1.5 text-base bg-primary text-white rounded-lg hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {saving ? 'Saving…' : 'Save'}
         </button>
@@ -339,8 +339,8 @@ export default function TextHighlightPopover({
 
           {previewText && (
             <blockquote className="mx-4 mb-2 px-3 py-2 border-l-2 border-orange-300 bg-orange-50/80 rounded-r-lg">
-              <p className="text-xs text-gray-500 mb-0.5">Selected text</p>
-              <p className="text-sm text-gray-700 leading-snug line-clamp-5 italic whitespace-pre-wrap break-words">
+              <p className="text-sm text-gray-500 mb-0.5">Selected text</p>
+              <p className="text-base text-gray-700 leading-snug line-clamp-5 italic whitespace-pre-wrap break-words">
                 "{previewText}"
               </p>
             </blockquote>
@@ -348,7 +348,7 @@ export default function TextHighlightPopover({
 
           {!isCommentMode ? (
             <>
-              <p className="px-4 mb-2 text-[11px] text-gray-400 leading-snug">
+              <p className="px-4 mb-2 text-[14px] text-gray-600 leading-snug">
                 Drag the handles to adjust your selection, then tap an action.
               </p>
               <ActionButtons
