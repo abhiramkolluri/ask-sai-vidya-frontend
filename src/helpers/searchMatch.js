@@ -13,12 +13,15 @@ export const norm = (s) => (s || "").toLowerCase();
 // "gita" -> "gt" is contained in "geeta" -> "gt".
 export const skeleton = (s) => norm(s).replace(/[aeiou]|[^a-z]/g, "");
 
-// Rank: prefix match beats substring beats skeleton; 0 = no match.
+// Rank: prefix match beats substring beats skeleton; 0 = no match. "Vol 11" is
+// read as "volume 11", the way volumes are titled.
 export function matchScore(text, query, querySkeleton) {
   const t = norm(text);
-  const q = norm(query);
+  const q = norm(query).replace(/\bvol(ume)?\.?\s*(?=\d)/g, "volume ");
   if (t.startsWith(q)) return 3;
   if (t.includes(q)) return 2;
+  // The skeleton has no digits, so "volume 11" would match every volume.
+  if (!(q.match(/\d+/g) || []).every((n) => t.includes(n))) return 0;
   if (querySkeleton.length > 2 && skeleton(text).includes(querySkeleton)) return 1;
   return 0;
 }

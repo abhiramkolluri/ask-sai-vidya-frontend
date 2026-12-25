@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MdClose, MdOutlineAutoStories, MdOutlineHighlight, MdGroupAdd, MdEdit } from "react-icons/md";
-import { IoChatbubbleEllipsesOutline, IoChevronDown } from "react-icons/io5";
+import { IoChatbubbleEllipsesOutline } from "react-icons/io5";
 import {
   getHighlightPreviewText,
   hasHighlightComment,
 } from "../../helpers/highlightUtils";
 
-const PREVIEW_LENGTH = 100;
+const PREVIEW_LENGTH = 220;
 
 // Exported so the SideNav's "Highlights & Notes" section can preview a
 // discourse's annotations inline without re-implementing this styling (active
@@ -42,8 +42,7 @@ export function HighlightCard({
       }`}
       onClick={isClickable ? () => onHighlightClick(highlight) : undefined}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex-1 min-w-0">
+      <div className="min-w-0">
           {variant === "comment" ? (
             <>
               {editing ? (
@@ -53,13 +52,13 @@ export function HighlightCard({
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     rows={3}
-                    className="w-full resize-none rounded-md border border-orange-200 p-2 text-[14px] outline-none focus:ring-2 focus:ring-orange-100"
+                    className="w-full resize-none rounded-md border border-orange-200 p-2 text-[16px] outline-none focus:ring-2 focus:ring-orange-100"
                   />
                   <div className="mt-1.5 flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setEditing(false)}
-                      className="px-2.5 py-1 text-[12px] text-gray-600 rounded hover:bg-gray-100"
+                      className="px-3 py-1.5 text-[14px] text-gray-600 rounded hover:bg-gray-100"
                     >
                       Cancel
                     </button>
@@ -72,7 +71,7 @@ export function HighlightCard({
                         setSavingEdit(false);
                         if (ok !== false) setEditing(false);
                       }}
-                      className="px-2.5 py-1 text-[12px] font-semibold text-white bg-[#BC5B01] rounded hover:bg-orange-600 disabled:opacity-50"
+                      className="px-3 py-1.5 text-[14px] font-semibold text-white bg-[#BC5B01] rounded hover:bg-orange-600 disabled:opacity-50"
                     >
                       {savingEdit ? "Saving…" : "Save"}
                     </button>
@@ -80,7 +79,7 @@ export function HighlightCard({
                 </div>
               ) : (
                 <p
-                  className="text-[15px] text-gray-800 leading-relaxed break-words mb-2"
+                  className="text-[12pt] text-gray-900 leading-relaxed break-words mb-2"
                   style={{ fontFamily: "'EB Garamond', serif" }}
                 >
                   {commentText}
@@ -89,20 +88,20 @@ export function HighlightCard({
               {preview ? (
                 <blockquote className="border-l-2 border-orange-300 pl-2.5 py-0.5">
                   <p
-                    className="text-[13px] leading-relaxed text-gray-500 break-words"
+                    className="text-[11pt] italic leading-relaxed text-gray-700 break-words"
                     style={{ fontFamily: "'EB Garamond', serif" }}
                   >
                     "{preview}"
                   </p>
                 </blockquote>
               ) : (
-                <p className="text-[12px] text-gray-400">Selected passage unavailable</p>
+                <p className="text-[14px] text-gray-600">Selected passage unavailable</p>
               )}
             </>
           ) : (
             <blockquote className="border-l-2 border-orange-300 pl-3 py-0.5">
               <p
-                className="text-[15px] leading-relaxed text-gray-700 break-words"
+                className="text-[12pt] leading-relaxed text-gray-900 break-words"
                 style={{ fontFamily: "'EB Garamond', serif" }}
               >
                 {preview || "Selected passage unavailable"}
@@ -110,14 +109,16 @@ export function HighlightCard({
             </blockquote>
           )}
 
+        <div className="mt-2 flex items-end justify-between gap-2">
+          <div className="min-w-0">
           {(highlight.author_name || highlight.edited_by_name) && (
-            <p className="text-[11px] text-gray-500 mt-2">
+            <p className="text-[14px] text-gray-700">
               {highlight.author_name && <span className="font-medium">{highlight.author_name}</span>}
               {highlight.edited_by_name && <span> · edited by {highlight.edited_by_name}</span>}
             </p>
           )}
           {highlight.timestamp && (
-            <p className={`text-[11px] text-gray-400 tabular-nums ${highlight.author_name ? "mt-0.5" : "mt-2.5"}`}>
+            <p className={`text-[13px] text-gray-600 tabular-nums ${highlight.author_name ? "mt-0.5" : ""}`}>
               {new Date(highlight.timestamp).toLocaleString(undefined, {
                 month: "short",
                 day: "numeric",
@@ -127,10 +128,11 @@ export function HighlightCard({
               })}
             </p>
           )}
-        </div>
+          </div>
 
+          <div className="-mb-1 -mr-1 flex flex-shrink-0 items-center">
         {(onAddToGroup || (onEditComment && highlight.can_edit !== false && variant === "comment" && !editing)) && (
-          <div className="flex flex-col gap-1 flex-shrink-0">
+          <div className="flex items-center">
             {onEditComment && highlight.can_edit !== false && variant === "comment" && !editing && (
               <button
                 type="button"
@@ -139,11 +141,11 @@ export function HighlightCard({
                   setDraft(commentText);
                   setEditing(true);
                 }}
-                className="text-gray-300 hover:text-[#BC5B01] transition-colors p-0.5 rounded"
+                className="text-gray-500 hover:text-[#BC5B01] transition-colors p-1.5 rounded"
                 title="Edit comment"
                 aria-label="Edit comment"
               >
-                <MdEdit size={15} />
+                <MdEdit size={18} />
               </button>
             )}
             {onAddToGroup && (
@@ -153,11 +155,11 @@ export function HighlightCard({
                   e.stopPropagation();
                   onAddToGroup(highlight);
                 }}
-                className="text-gray-300 hover:text-[#BC5B01] transition-colors p-0.5 rounded"
+                className="text-gray-500 hover:text-[#BC5B01] transition-colors p-1.5 rounded"
                 title="Add to study group"
                 aria-label="Add to a study group"
               >
-                <MdGroupAdd size={16} />
+                <MdGroupAdd size={19} />
               </button>
             )}
           </div>
@@ -168,13 +170,15 @@ export function HighlightCard({
               e.stopPropagation();
               onRemoveHighlight(highlight.id);
             }}
-            className="text-gray-300 hover:text-red-500 transition-colors flex-shrink-0 p-0.5 rounded"
+            className="text-gray-500 hover:text-red-600 transition-colors flex-shrink-0 p-1.5 rounded"
             title="Remove"
             type="button"
           >
-            <MdClose size={16} />
+            <MdClose size={18} />
           </button>
         )}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -186,16 +190,16 @@ export function TabBar({ activeTab, onTabChange, highlightCount, commentCount })
       <button
         type="button"
         onClick={() => onTabChange("highlights")}
-        className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors border-b-2 ${
+        className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-3 text-[15px] font-medium transition-colors border-b-2 ${
           activeTab === "highlights"
-            ? "border-orange-400 text-orange-600 bg-orange-50/60"
-            : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-orange-50/30"
+            ? "border-[#BC5B01] text-[#BC5B01] bg-orange-50/60"
+            : "border-transparent text-gray-700 hover:text-gray-900 hover:bg-orange-50/30"
         }`}
       >
-        <MdOutlineHighlight size={14} />
+        <MdOutlineHighlight size={17} />
         Highlights
         {highlightCount > 0 && (
-          <span className="text-[10px] bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded-full">
+          <span className="text-[13px] bg-orange-100 text-[#BC5B01] px-1.5 py-0.5 rounded-full">
             {highlightCount}
           </span>
         )}
@@ -204,16 +208,16 @@ export function TabBar({ activeTab, onTabChange, highlightCount, commentCount })
       <button
         type="button"
         onClick={() => onTabChange("comments")}
-        className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors border-b-2 ${
+        className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-3 text-[15px] font-medium transition-colors border-b-2 ${
           activeTab === "comments"
-            ? "border-orange-400 text-orange-600 bg-orange-50/60"
-            : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-orange-50/30"
+            ? "border-[#BC5B01] text-[#BC5B01] bg-orange-50/60"
+            : "border-transparent text-gray-700 hover:text-gray-900 hover:bg-orange-50/30"
         }`}
       >
-        <IoChatbubbleEllipsesOutline size={14} />
+        <IoChatbubbleEllipsesOutline size={17} />
         Comments
         {commentCount > 0 && (
-          <span className="text-[10px] bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded-full">
+          <span className="text-[13px] bg-orange-100 text-[#BC5B01] px-1.5 py-0.5 rounded-full">
             {commentCount}
           </span>
         )}
@@ -294,7 +298,7 @@ export function HighlightsTabbedPanel({
             />
           ))
         ) : (
-          <p className="text-[13px] text-gray-500 text-center py-6 px-3 leading-relaxed">
+          <p className="text-base text-gray-700 text-center py-6 px-3 leading-relaxed">
             {highlights.length === 0
               ? "Select text in the discourse to add a highlight or comment."
               : emptyMessage}
@@ -305,137 +309,85 @@ export function HighlightsTabbedPanel({
   );
 }
 
-// Sizing is kept in lockstep with OtherSearchResultsToggleButton
-// (components/citations/OtherSearchResultsMenu.jsx) — the two pills sit on the
-// same header row of the reader, so a padding/border/icon change here needs the
-// same change there or they visibly mismatch.
-function HighlightsToggleButton({ isOpen, onClick, totalCount, label = "Highlights & Comments" }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`font-ui relative flex items-center gap-2 px-4 py-2 rounded-lg shadow-sm transition-all border-[1.5px] text-left ${
-        isOpen
-          ? "bg-orange-50 border-orange-300"
-          : "bg-white border-orange-200/80 hover:bg-orange-50"
-      }`}
-      aria-label={isOpen ? "Hide highlights and comments" : "Show highlights and comments"}
-      aria-expanded={isOpen}
-    >
-      <svg
-        className="w-[18px] h-[18px] text-orange-500 flex-shrink-0"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M4 6h16M4 12h16M4 18h16"
-        />
-      </svg>
-      <span className="text-sm font-medium text-gray-800 whitespace-nowrap">
-        {label}
-      </span>
-      <IoChevronDown
-        size={16}
-        className={`text-orange-400 transition-transform duration-200 flex-shrink-0 ${
-          isOpen ? "rotate-180" : ""
-        }`}
-      />
-      {!isOpen && totalCount > 0 && (
-        <span className="absolute -top-1.5 -right-1.5 bg-orange-400 text-white text-[11px] font-bold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center">
-          {totalCount}
-        </span>
-      )}
-    </button>
-  );
-}
-
+// The reader's notes: a panel beside the text that stays in view while reading
+// (lg and up), or a bottom sheet the toolbar opens on smaller screens.
 export default function HighlightsSidebar({
   highlights = [],
   onHighlightClick,
   onRemoveHighlight,
   activeHighlightId = null,
-  defaultOpen = false,
-  className = "",
   onAddToGroup,
   onEditComment,
   title = "Highlights & Comments",
+  // The panel beside the text, and the bottom sheet, open independently.
+  docked = true,
+  onDockedChange = () => {},
+  open = false,
+  onOpenChange = () => {},
+  // Whether saved highlights are painted in the discourse text.
+  showInText = true,
+  onShowInTextChange,
 }) {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
-  const prevCountRef = useRef(highlights.length);
-  const prevCommentCountRef = useRef(0);
-  const containerRef = useRef(null);
-
   useEffect(() => {
-    const commentCount = highlights.filter((h) => hasHighlightComment(h)).length;
-    const added = highlights.length > prevCountRef.current;
-
-    if (added) {
-      setIsOpen(true);
-    } else if (commentCount > prevCommentCountRef.current) {
-      setIsOpen(true);
-    }
-
-    prevCountRef.current = highlights.length;
-    prevCommentCountRef.current = commentCount;
-  }, [highlights]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleClickOutside = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    };
-
+    if (!open) return undefined;
     const handleEscape = (event) => {
-      if (event.key === "Escape") setIsOpen(false);
+      if (event.key === "Escape") onOpenChange(false);
     };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("touchstart", handleClickOutside);
     document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("touchstart", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [isOpen]);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [open, onOpenChange]);
 
-  const toggle = () => setIsOpen((prev) => !prev);
-  const commentCount = highlights.filter((h) => hasHighlightComment(h)).length;
-  const highlightOnlyCount = highlights.length - commentCount;
-
-  const panelContent = (showCloseInHeader) => (
+  const panel = (onClose) => (
     <>
-      {showCloseInHeader && (
-        <div className="flex items-center justify-between px-4 py-3 border-b border-orange-200/50 bg-gradient-to-r from-orange-50 to-[#FEF4EB] flex-shrink-0">
-          <h3 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
-            <MdOutlineAutoStories size={18} className="text-orange-400" />
-            {title}
-          </h3>
-          <button
-            type="button"
-            onClick={toggle}
-            className="p-1 text-gray-400 hover:text-gray-600 rounded"
-            aria-label="Close panel"
+      <div className="flex flex-shrink-0 items-center justify-between gap-2 px-4 pt-2 pb-1">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
+          <MdOutlineAutoStories size={20} className="flex-shrink-0 text-[#BC5B01]" />
+          {title}
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          className="-mr-2 rounded p-2 text-gray-600 hover:bg-orange-100 hover:text-gray-900"
+          title="Close"
+          aria-label="Close highlights and comments"
+        >
+          <MdClose size={20} />
+        </button>
+      </div>
+
+      {onShowInTextChange && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={showInText}
+          onClick={() => onShowInTextChange(!showInText)}
+          className="flex flex-shrink-0 items-center gap-2.5 px-4 pb-3 text-left text-[15px] text-gray-700 hover:text-gray-900"
+        >
+          <span
+            aria-hidden="true"
+            className={`relative inline-block h-5 w-9 shrink-0 rounded-full transition-colors ${
+              showInText ? "bg-[#BC5B01]" : "bg-gray-400"
+            }`}
           >
-            <MdClose size={18} />
-          </button>
-        </div>
+            <span
+              className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${
+                showInText ? "left-[18px]" : "left-0.5"
+              }`}
+            />
+          </span>
+          Show in the text
+        </button>
       )}
 
       <HighlightsTabbedPanel
-        key={`${commentCount}-${highlightOnlyCount}-${highlights.length}`}
         highlights={highlights}
-        onHighlightClick={onHighlightClick}
+        onHighlightClick={(highlight) => {
+          onOpenChange(false); // the sheet would cover the passage
+          onHighlightClick?.(highlight);
+        }}
         onRemoveHighlight={onRemoveHighlight}
         activeHighlightId={activeHighlightId}
-        showHeader={!showCloseInHeader}
+        showHeader={false}
         onAddToGroup={onAddToGroup}
         onEditComment={onEditComment}
       />
@@ -443,47 +395,35 @@ export default function HighlightsSidebar({
   );
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
-      <HighlightsToggleButton
-        isOpen={isOpen}
-        onClick={toggle}
-        totalCount={highlights.length}
-        label={title}
-      />
-
-      {/* Mobile / tablet: bottom sheet so the panel isn't clipped in the header */}
-      <div
-        className={`lg:hidden fixed inset-0 z-[60] flex flex-col justify-end transition-opacity duration-300 ${
-          isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+    <>
+      <aside
+        aria-label={title}
+        className={`font-ui sticky top-[50px] hidden h-[calc(100vh-50px)] w-[310px] flex-shrink-0 flex-col overflow-hidden border-l border-orange-200/60 bg-[#FEF4EB] ${
+          docked ? "lg:flex" : ""
         }`}
-        aria-hidden={!isOpen}
+      >
+        {panel(() => onDockedChange(false))}
+      </aside>
+
+      {/* Stays mounted: unmounting fixed overlays leaves ghost paint on iOS Safari. */}
+      <div
+        className={`fixed inset-0 z-[60] flex flex-col justify-end transition-opacity duration-300 lg:hidden ${
+          open ? "pointer-events-auto opacity-100" : "pointer-events-none invisible opacity-0"
+        }`}
+        aria-hidden={!open}
       >
         <button
           type="button"
-          aria-label="Close highlights and comments"
-          tabIndex={isOpen ? 0 : -1}
+          aria-label="Dismiss highlights and comments"
+          tabIndex={open ? 0 : -1}
           className="absolute inset-0 bg-black/40"
-          onClick={toggle}
+          onClick={() => onOpenChange(false)}
         />
-        <div className="relative font-ui flex flex-col bg-[#FEF4EB] border-t border-orange-200/60 rounded-t-2xl shadow-2xl overflow-hidden max-h-[min(85dvh,560px)] safe-area-pb">
-          {panelContent(true)}
+        <div className="font-ui safe-area-pb relative flex max-h-[85dvh] flex-col overflow-hidden rounded-t-2xl border-t border-orange-200/60 bg-[#FEF4EB] shadow-2xl">
+          {panel(() => onOpenChange(false))}
         </div>
       </div>
-
-      {/* Desktop: dropdown below the toggle */}
-      <div
-        className={`hidden lg:block absolute left-0 top-full mt-2 w-[min(320px,calc(100vw-2rem))] z-50 origin-top transition-all duration-200 ease-out ${
-          isOpen
-            ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
-            : "opacity-0 -translate-y-1 scale-[0.98] pointer-events-none"
-        }`}
-        aria-hidden={!isOpen}
-      >
-        <div className="font-ui flex flex-col bg-[#FEF4EB] border border-orange-200/60 rounded-xl shadow-lg overflow-hidden max-h-[min(70vh,520px)]">
-          {panelContent(true)}
-        </div>
-      </div>
-    </div>
+    </>
   );
 }
 

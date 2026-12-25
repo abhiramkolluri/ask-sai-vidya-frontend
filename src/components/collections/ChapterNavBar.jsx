@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { IoChevronBack, IoChevronForward } from "react-icons/io5";
+import { collectionLabel } from "../../helpers/collectionLabel";
 
 // Prev / collection-breadcrumb / next bar shown on the Blog reader when a
 // discourse was opened from the Collections tab (?book=... present). Prev/next
@@ -15,7 +16,7 @@ export default function ChapterNavBar({
   nextChapter,
   chaptersQS,
 }) {
-  const label = `${book}${volume ? `, Vol ${volume}` : ""}${year ? ` ${year}` : ""}${undated ? " — Undated" : ""}`;
+  const label = collectionLabel({ book, volume, year, undated });
   const backParams = new URLSearchParams({ tab: "collections", book });
   if (volume) backParams.set("volume", volume);
   if (year) backParams.set("year", year);
@@ -27,7 +28,7 @@ export default function ChapterNavBar({
         {prevChapter && (
           <Link
             to={`/blog/${prevChapter.id}?${chaptersQS}`}
-            className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-sm text-[#BC5B01] transition-colors hover:bg-orange-50"
+            className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-base text-[#BC5B01] transition-colors hover:bg-orange-50"
             title={prevChapter.title}
           >
             <IoChevronBack size={14} className="shrink-0" />
@@ -37,7 +38,7 @@ export default function ChapterNavBar({
       </div>
       <Link
         to={`/home?${backParams.toString()}`}
-        className="shrink-0 rounded-md px-3 py-1 text-sm font-semibold text-gray-600 transition-colors hover:bg-orange-50 hover:text-[#BC5B01]"
+        className="shrink-0 rounded-md px-3 py-1 text-base font-semibold text-gray-700 transition-colors hover:bg-orange-50 hover:text-[#BC5B01]"
       >
         {label}
       </Link>
@@ -45,7 +46,7 @@ export default function ChapterNavBar({
         {nextChapter && (
           <Link
             to={`/blog/${nextChapter.id}?${chaptersQS}`}
-            className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-sm text-[#BC5B01] transition-colors hover:bg-orange-50"
+            className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-base text-[#BC5B01] transition-colors hover:bg-orange-50"
             title={nextChapter.title}
           >
             <span className="truncate">{nextChapter.title}</span>

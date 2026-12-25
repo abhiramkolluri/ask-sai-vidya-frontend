@@ -11,7 +11,7 @@ import { MdGroupAdd } from "react-icons/md";
 import { FaSpinner } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { apiRoute, submitFeedback } from "../../../helpers/apiRoute";
-import { citationDate, citationSource } from "../../../helpers/citationLine";
+import { citationDate, citationLine } from "../../../helpers/citationLine";
 import { normalizeSelectionText, getSelectionTextInContainer } from "../../../helpers/highlightUtils";
 
 import Feedback from "../../feedback/Feedback";
@@ -523,7 +523,7 @@ export default function Reply({
                     return (
                       <div
                         key={index}
-                        className="text-[#252525] py-4 first:pt-0"
+                        className="text-[#252525] pt-6 pb-3 first:pt-0 border-b border-orange-200/70 last:border-b-0"
                       >
                         <div
                           role="link"
@@ -565,18 +565,15 @@ export default function Reply({
                               });
                             }
                           }}
-                          className="block pb-2 cursor-pointer rounded-lg hover:bg-orange-50/40 transition-colors active:bg-orange-50/30 md:px-2 md:-mx-2"
+                          className="group block pb-2 cursor-pointer rounded-lg hover:bg-orange-50/40 transition-colors active:bg-orange-50/30 md:px-2 md:-mx-2"
                         >
                           <p className="text-lg sm:text-xl leading-snug">
-                            <span className="font-normal text-gray-500">{index + 1}.</span>{" "}
-                            <span className="font-bold text-primary">{item.title}</span>
+                            <span className="font-normal text-primary">{index + 1}.</span>{" "}
+                            <span className="font-bold text-primary decoration-1 underline-offset-4 group-hover:underline">{item.title}</span>
                           </p>
-                          <p className="text-sm sm:text-lg text-gray-600 mt-0.5">
-                            {citationSource(item)}
+                          <p className="text-base sm:text-lg text-gray-700 mt-0.5">
+                            {citationLine(item)}
                           </p>
-                          {citationDate(item) && (
-                            <p className="text-sm italic text-gray-500">{citationDate(item)}</p>
-                          )}
 
                           {/* The answering quote, verified by the grader. While a
                               two-phase search is still verifying (`pending`), we
@@ -585,13 +582,13 @@ export default function Reply({
                               present unchecked text as the answering quote, which
                               is the one thing this pipeline must never do. */}
                           {pending ? (
-                            <div className="mt-2">
-                              <div className="text-xs uppercase tracking-wide text-gray-500 mb-1 flex items-center gap-2">
+                            <div className="mt-3 border-l-2 border-gray-300 pl-4">
+                              <div className="text-sm text-gray-700 mb-1 flex items-center gap-2">
                                 <span className="inline-block w-2 h-2 rounded-full bg-primary/50 animate-pulse" />
                                 Checking whether this answers your question…
                               </div>
                               <div
-                                className="text-gray-500 text-base sm:text-xl italic leading-relaxed"
+                                className="text-gray-600 text-lg sm:text-xl italic leading-relaxed"
                                 style={{ fontFamily: "'EB Garamond', serif" }}
                               >
                                 {(item.matched_passage || item.content || "").slice(0, 200)}
@@ -600,7 +597,7 @@ export default function Reply({
                             </div>
                           ) : (
                           <div
-                            className="mt-2 text-gray-800 text-base sm:text-xl italic leading-relaxed"
+                            className="mt-3 border-l-2 border-orange-300 pl-4 text-gray-900 text-lg sm:text-xl italic leading-relaxed"
                             style={{ fontFamily: "'EB Garamond', serif" }}
                           >
                             <span className="text-primary">&ldquo;</span>
@@ -785,8 +782,8 @@ export default function Reply({
                       {feedbackItem.title}
                     </p>
                     {feedbackItem.collection && (
-                      <p className="text-base text-gray-600">
-                        {citationSource(feedbackItem)}
+                      <p className="text-base text-gray-700">
+                        {citationLine(feedbackItem)}
                       </p>
                     )}
                     {feedbackItem.best_sentence && (

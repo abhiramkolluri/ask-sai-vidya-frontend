@@ -1,17 +1,15 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
-import { LuPencilLine } from "react-icons/lu";
-import { IoCalendar, IoBookOutline, IoChevronUp, IoChevronDown } from "react-icons/io5";
+import { IoArrowBack, IoChevronUp, IoChevronDown } from "react-icons/io5";
 import { useQuery } from "react-query";
 import { IoMdList } from "react-icons/io";
-import { MdClose } from "react-icons/md";
-import { TbLayoutSidebarRightExpand } from "react-icons/tb";
 import { BsBookmark, BsBookmarkFill } from "react-icons/bs";
-import { MdGroupAdd, MdGroups } from "react-icons/md";
+import { MdClose, MdGroupAdd, MdGroups, MdOutlineAutoStories, MdOutlineHighlight } from "react-icons/md";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 
 import bgflower from "../../images/bgflower.png";
 import Logo from "../../components/logo/Logo";
 import { fetchBlogPost } from "../../helpers/apiRoute";
+import ReaderToolbar, { ToolbarButton } from "./ReaderToolbar";
 import ErrorPage from "../../components/error/ErrorPage";
 import Navbar from "../../components/Navbar";
 import TextHighlightPopover from "../../components/chat/TextHighlightPopover";
@@ -20,7 +18,8 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useSavedDiscourses } from "../../contexts/SavedDiscoursesContext";
 import { useStudyGroups, discoursePayload } from "../../contexts/StudyGroupsContext";
 import { GROUP_POLL_MS } from "../../components/groups/GroupView";
-import { citationDate, citationSource } from "../../helpers/citationLine";
+import { signOffIndex } from "../../helpers/signOff";
+import { citationLine } from "../../helpers/citationLine";
 import { formatCollection } from "../../helpers/formatCollection";
 import { useCollectionChapters } from "../../components/collections/useCollections";
 import ChapterNavBar from "../../components/collections/ChapterNavBar";
@@ -171,6 +170,22 @@ function BlogPage() {
   // Until now they were invisible in the text unless you clicked one in the
   // sidebar, so a discourse you had annotated looked untouched. Persisted
   // because it is a reading preference, not per-document state.
+  const [notesOpen, setNotesOpen] = useState(false); // phone/tablet notes sheet
+  // The notes panel beside the text. Remembered, so closing it once keeps it closed.
+  const [panelOpen, setPanelOpen] = useState(() => {
+    try {
+      return localStorage.getItem("asv_notes_panel") !== "0";
+    } catch (e) {
+      return true;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("asv_notes_panel", panelOpen ? "1" : "0");
+    } catch (e) {
+      /* storage unavailable — non-fatal */
+    }
+  }, [panelOpen]);
   const [showAnnotations, setShowAnnotations] = useState(() => {
     try {
       return localStorage.getItem("asv_show_annotations") !== "0";
@@ -187,6 +202,18 @@ function BlogPage() {
   }, [showAnnotations]);
   const [activeHighlightId, setActiveHighlightId] = useState(null);
   const contentRef = useRef(null);
+  // Once the title has scrolled away, the toolbar shows it instead.
+  const [titleEl, setTitleEl] = useState(null);
+  const [titleHidden, setTitleHidden] = useState(false);
+  useEffect(() => {
+    if (!titleEl || typeof IntersectionObserver === "undefined") return undefined;
+    const observer = new IntersectionObserver(([entry]) => setTitleHidden(!entry.isIntersecting));
+    observer.observe(titleEl);
+    return () => {
+      observer.disconnect();
+      setTitleHidden(false);
+    };
+  }, [titleEl]);
   const matchedRef = useRef(null); // the braces-wrapped matched passage block
   // Mobile selection: pin the passage before the OS clears it, and freeze
   // updates once the user opens the comment form (keyboard steals selection).
@@ -777,7 +804,7 @@ function BlogPage() {
               // A note gets an underline as well as the wash, so an annotated
               // passage is distinguishable from a plain highlight at a glance.
               : annotated
-                ? "bg-[#FE9F4459] rounded px-0.5 border-b-2 border-[#BC5B01]/60"
+                ? "bg-[#FE9F4459] rounded px-0.5 border-b-2 border-primary/60"
                 : "bg-[#FE9F4459] rounded px-0.5"
           }
         >
@@ -828,26 +855,6 @@ function BlogPage() {
       chapterIdx !== -1 && chapterIdx < chapterList.length - 1
         ? chapterList[chapterIdx + 1]
         : null;
-    // Position-within-book line for the metadata row: "Vol 14 · Discourse 10"
-    // for Sathya Sai Speaks, "Chapter 3" for vahinis, "Discourse N" for the
-    // year-based series. Omitted when the corpus has no position data.
-    const isVahini = (post.book || post.collection || "")
-      .toLowerCase()
-      .includes("vahini");
-    const positionWord = isVahini ? "Chapter" : "Discourse";
-    // Old SSS collection_names already carry "Vol N, Disc. M" (rendered by
-    // formatCollection) — don't repeat it on a second line.
-    const chapterLabel = /vol\s*\d/i.test(post.collection || "")
-      ? ""
-      : [
-          post.volume != null ? `Vol ${post.volume}` : null,
-          post.chapter_index != null
-            ? `${positionWord} ${post.chapter_index + 1}`
-            : null,
-        ]
-          .filter(Boolean)
-          .join(" · ");
-
     const personalSaved = user?.token
       ? findSavedDiscourseForPost(post, savedDiscourses, getSavedDiscourseByTitle)
       : null;
@@ -892,6 +899,14 @@ function BlogPage() {
     const matchedCitation = state?.citations?.find(
       (c) => c._id === slugId || c._id === post._id
     );
+    // The search result knows the volume of discourses whose article does not.
+    const fromSearch = post.volume == null && matchedCitation?.volume != null ? matchedCitation : post;
+    const citation = citationLine({
+      ...post,
+      volume: fromSearch.volume,
+      chapter_index: fromSearch.chapter_index,
+      date: post.date || matchedCitation?.date,
+    });
     let matchedPassageText = matchedCitation?.matched_passage || "";
 
     // Fallback: router state is lost on refresh / direct URL, so recover the
@@ -1076,17 +1091,25 @@ function BlogPage() {
       return nodes;
     };
 
-    const renderLine = (text, index) => (
-      <React.Fragment key={index}>
-        {text.includes(". ") ? (
-          <p className="mb-4">{renderContentWithHighlight(text, markKeyword)}</p>
-        ) : (
-          <h3 className="text-lg mb-4">
-            <strong>{renderContentWithHighlight(text, markKeyword)}</strong>
-          </h3>
-        )}
-      </React.Fragment>
-    );
+    const signOff = signOffIndex(contentLines);
+    const renderLine = (text, index) => {
+      if (!text.trim()) return null;
+      if (index === signOff) {
+        return (
+          <p key={index} className="mt-8 text-base italic text-gray-600">
+            {renderContentWithHighlight(text, markKeyword)}
+          </p>
+        );
+      }
+      // Short lines without a sentence break are the discourse's subheadings.
+      return text.includes(". ") || text.length > 120 ? (
+        <p key={index} className="mb-5">{renderContentWithHighlight(text, markKeyword)}</p>
+      ) : (
+        <h3 key={index} className="mb-2.5 mt-11 text-[23px] font-bold leading-snug text-gray-900 first:mt-0">
+          {renderContentWithHighlight(text, markKeyword)}
+        </h3>
+      );
+    };
 
     // Move to another occurrence. `next` is computed before setState because
     // setActiveMark is async — reading activeMark back after the call would
@@ -1128,14 +1151,14 @@ function BlogPage() {
     return (
       <div className="w-full">
         {/* Find-in-page control for a keyword search. Fixed rather than placed in
-            the page header: the header is a 375px hero that scrolls away, and a
-            "next" button you have to scroll back up to reach is no use. */}
+            the page header, which scrolls away; at the bottom so it never covers the
+            toolbar. */}
         {keywordTerm && keywordCount > 0 && (
-          <div className="fixed top-4 right-4 z-40 flex items-center gap-3 rounded-full border border-orange-200 bg-white/95 px-4 py-2 shadow-lg backdrop-blur">
-            <span className="text-sm text-gray-700">
+          <div className="font-ui fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full border border-orange-200 bg-white/95 px-4 py-2 shadow-lg backdrop-blur">
+            <span className="text-base text-gray-800">
               &ldquo;{keywordTerm}&rdquo;
             </span>
-            <span className="text-sm tabular-nums text-gray-500">
+            <span className="text-base tabular-nums text-gray-700">
               {activeMark + 1} of {keywordCount}
             </span>
             <div className="flex items-center gap-1">
@@ -1186,63 +1209,102 @@ function BlogPage() {
           }}
         />
 
-        <div className="w-full min-h-[240px] sm:min-h-[320px] md:h-[375px] flex flex-col bg-[#FE9F440A] items-center">
-          <div className="p-4 sm:p-6 md:p-9 flex flex-col gap-3 w-full max-w-[1400px]">
-            <div className="flex items-center justify-between gap-3">
+        <header className="bg-[#FE9F440A]">
+          <div className="flex items-center justify-between gap-3 px-4 pt-2 sm:px-5">
+            <div className="-mb-4 w-44 sm:w-52">
               <Logo />
-              <div className="min-w-0 shrink-0">
-                <Navbar variant="blog" />
-              </div>
             </div>
-            {user?.token && (
-              <div className="flex justify-start">
-                <HighlightsSidebar
-                  highlights={
-                    groupMode
-                      ? highlights.map((h) => ({
-                          ...h,
-                          can_edit: h.author_email === user.email,
-                          can_remove: h.author_email === user.email || groupInfo?.role === "owner",
-                        }))
-                      : highlights
-                  }
-                  onHighlightClick={handleHighlightClick}
-                  onRemoveHighlight={handleRemoveHighlight}
-                  activeHighlightId={activeHighlightId}
-                  onAddToGroup={groupMode ? undefined : addHighlightToGroup}
-                  onEditComment={handleEditComment}
-                  title={groupMode ? "Group highlights & comments" : "My highlights & comments"}
-                />
-              </div>
-            )}
+            <div className="min-w-0 shrink-0">
+              <Navbar variant="blog" />
+            </div>
           </div>
-          <h1 className="text-lg sm:text-xl md:text-[22px] text-center font-bold mb-4 px-4 max-w-3xl">
-            {post?.title}
-          </h1>
+          <div className="mx-auto max-w-3xl px-5 pb-3 pt-1 text-center">
+            <h1 ref={setTitleEl} className="text-[30px] font-bold leading-tight text-gray-900 lg:text-[38px]">{post?.title}</h1>
+            {/* The same line search results show, linking to the rest of the series. */}
+            <p className="mt-1.5 text-[17px] text-gray-700">
+              {seriesLink ? (
+                <Link
+                  to={seriesLink}
+                  title={`See all of ${post.book || "this series"}`}
+                  className="underline decoration-orange-300 decoration-1 underline-offset-4 hover:text-primary hover:decoration-primary"
+                >
+                  {citation}
+                </Link>
+              ) : (
+                citation
+              )}
+            </p>
+            {post?.occasion && <p className="mt-0.5 text-[17px] italic text-gray-700">{post.occasion}</p>}
+          </div>
+          {/* Whole tiles of the artwork at full height, so no flower is cut off. */}
+          <div
+            aria-hidden="true"
+            className="h-7"
+            style={{ backgroundImage: `url(${bgflower})`, backgroundSize: "auto 100%", backgroundRepeat: "round no-repeat" }}
+          />
+        </header>
 
-          <Link to="/home">
-            {/* Styled as a twin of the header pills rather than a filled CTA. */}
-            <button className="flex items-center gap-2 px-4 py-2 mb-2 rounded-lg shadow-sm transition-all border-[1.5px] bg-white border-orange-200/80 hover:bg-orange-50">
-              <LuPencilLine size={18} className="text-orange-500 flex-shrink-0" />
-              <span className="text-sm font-medium text-gray-800 whitespace-nowrap">
-                Return to Search
-              </span>
-            </button>
-          </Link>
-          <div>
-            <img src={bgflower} alt="" className="w-full " />
-          </div>
-        </div>
-        <div className="flex flex-wrap md:flex-nowrap justify-center items-start w-[96vw] max-w-[1400px] mx-auto md:gap-4 gap-4 leading-8 px-3 sm:px-4">
-          <div className="flex flex-col w-full md:w-[800px] md:flex-shrink-0 border border-gray-300 rounded shadow p-4 sm:p-6 md:p-8 gap-6 sm:gap-8 relative -top-12 sm:-top-16 md:-top-20 bg-white">
+        <ReaderToolbar title={titleHidden ? post?.title : ""}>
+          <ToolbarButton
+            to="/home"
+            icon={<IoArrowBack size={20} />}
+            label="Return to Search"
+            shortLabel="Search"
+          />
+          {user?.token && (
+            <ToolbarButton
+              onClick={handleBookmarkToggle}
+              disabled={bookmarkBusy}
+              aria-pressed={Boolean(personalSaved?.bookmarked)}
+              icon={personalSaved?.bookmarked ? <BsBookmarkFill size={18} /> : <BsBookmark size={18} />}
+              label={personalSaved?.bookmarked ? "Saved" : "Save discourse"}
+              shortLabel={personalSaved?.bookmarked ? "Saved" : "Save"}
+            />
+          )}
+          {user?.token && !groupMode && (
+            <ToolbarButton
+              onClick={() => addDiscourseToGroup()}
+              icon={<MdGroupAdd size={21} />}
+              label="Add to group"
+              shortLabel="Group"
+            />
+          )}
+          {sidebarItems.length > 0 && (
+            <ToolbarButton
+              onClick={() => setCitationsOpen(true)}
+              icon={<MdOutlineAutoStories size={20} />}
+              label={sidebarLabel}
+              shortLabel={isCollectionReader ? "Contents" : "Citations"}
+              count={sidebarItems.length}
+              aria-label={`Open ${sidebarLabel} (${sidebarItems.length})`}
+            />
+          )}
+          {user?.token && (
+            // Shows or hides the panel beside the text; on smaller screens, where
+            // there is no room beside it, opens the same notes as a sheet.
+            <ToolbarButton
+              onClick={() => {
+                if (window.matchMedia("(min-width: 1024px)").matches) setPanelOpen((v) => !v);
+                else setNotesOpen(true);
+              }}
+              icon={<MdOutlineHighlight size={20} />}
+              label="Highlights & comments"
+              shortLabel="Notes"
+              count={highlights.length}
+              className={panelOpen ? "lg:bg-orange-100/70" : ""}
+              aria-label={`Highlights and comments (${highlights.length})`}
+            />
+          )}
+        </ReaderToolbar>
+
+        <div className="flex items-start">
+          <article className="min-w-0 flex-1 bg-white">
             {chapterNav && (
-              <div className="flex justify-center border-b border-orange-100 pb-2 -mb-4">
-                {chapterNav}
-              </div>
+              <div className="mx-auto flex max-w-[660px] justify-center border-b border-orange-100 px-2 py-2">{chapterNav}</div>
             )}
             {groupMode && (
-              <div className="font-ui -mb-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-orange-200 bg-white/90 px-4 py-2 text-sm text-gray-700 shadow-sm">
-                <MdGroups size={18} className="text-[#BC5B01]" />
+              <div className="font-ui mx-4 mt-4 flex max-w-[620px] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-orange-200 bg-orange-50/60 px-4 py-3 text-base text-gray-800 sm:mx-auto">
+                <MdGroups size={20} className="text-primary" />
                 {groupError ? (
                   <span className="text-red-600">{groupError}</span>
                 ) : (
@@ -1251,140 +1313,16 @@ function BlogPage() {
                     with the group.
                   </span>
                 )}
-                <Link to={`/home?tab=groups&group=${groupId}`} className="font-semibold text-[#BC5B01] hover:underline">
+                <Link to={`/home?tab=groups&group=${groupId}`} className="font-semibold text-primary hover:underline">
                   Back to group
                 </Link>
               </div>
             )}
-            <h2 className="text-lg sm:text-[20px] mt-2 sm:mt-4 text-center font-bold text-[#4D4D4D]">
-              {post?.occasion}
-            </h2>
-            {user?.token && (
-              <div className="font-ui -mb-2 flex flex-wrap items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={handleBookmarkToggle}
-                  disabled={bookmarkBusy}
-                  aria-pressed={Boolean(personalSaved?.bookmarked)}
-                  className="flex items-center gap-2 rounded-lg border-[1.5px] border-orange-200/80 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 shadow-sm transition-all hover:bg-orange-50 disabled:opacity-60"
-                >
-                  {personalSaved?.bookmarked ? (
-                    <BsBookmarkFill size={16} className="text-[#BC5B01]" />
-                  ) : (
-                    <BsBookmark size={16} className="text-[#BC5B01]" />
-                  )}
-                  {personalSaved?.bookmarked ? "Saved" : "Save discourse"}
-                </button>
-                {!groupMode && (
-                  <button
-                    type="button"
-                    onClick={() => addDiscourseToGroup()}
-                    className="flex items-center gap-2 rounded-lg border-[1.5px] border-orange-200/80 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 shadow-sm transition-all hover:bg-orange-50"
-                  >
-                    <MdGroupAdd size={18} className="text-[#BC5B01]" />
-                    Add to group
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div className="w-full flex flex-wrap gap-x-6 gap-y-2 justify-between">
-              {post.collection && (
-                <div className="flex gap-2 text-sm items-center">
-                  <IoMdList size={18} className="text-orange-400" />
-                  {/* Older Sathya Sai Speaks rows carry "Vol N, Disc. M" in the
-                      collection name and get no separate chapter label, so the
-                      series link lives here for them. */}
-                  {seriesLink && !chapterLabel ? (
-                    <Link
-                      to={seriesLink}
-                      className="text-gray-500 underline decoration-orange-300 decoration-1 underline-offset-4 hover:text-[#BC5B01] hover:decoration-[#BC5B01]"
-                    >
-                      {formatCollection(post.collection)}
-                    </Link>
-                  ) : (
-                    <p className="text-gray-500">{formatCollection(post.collection)}</p>
-                  )}
-                </div>
-              )}
-
-              {chapterLabel && (
-                <div className="flex gap-2 text-sm items-center">
-                  <IoBookOutline size={18} className="text-orange-400" />
-                  {seriesLink ? (
-                    // Opens the series' page in Collections (every discourse in
-                    // this volume/year), not just the neighbouring chapters.
-                    <Link
-                      to={seriesLink}
-                      className="text-gray-500 underline decoration-orange-300 decoration-1 underline-offset-4 hover:text-[#BC5B01] hover:decoration-[#BC5B01]"
-                      title={`See all of ${post.book || "this series"}${post.volume != null ? `, Vol ${post.volume}` : post.year != null ? ` (${post.year})` : ""}`}
-                    >
-                      {chapterLabel}
-                    </Link>
-                  ) : (
-                    <p className="text-gray-500">{chapterLabel}</p>
-                  )}
-                </div>
-              )}
-
-              {/* Sits in the metadata row directly above the text it affects,
-                  rather than under the Highlights panel where it was easy to
-                  miss. Shown whenever signed in — NOT gated on the document
-                  having highlights, because a control that disappears exactly
-                  when you go looking for it is worse than one that is
-                  momentarily a no-op. The count tells you whether there is
-                  anything to show. */}
-              {user?.token && (
-                <button
-                  type="button"
-                  onClick={() => setShowAnnotations((v) => !v)}
-                  aria-pressed={showAnnotations}
-                  title={
-                    showAnnotations
-                      ? "Hide your highlights and notes in the text"
-                      : "Show your highlights and notes in the text"
-                  }
-                  className={`font-ui order-last flex items-center gap-2 rounded-lg border-[1.5px] px-2.5 py-1 text-sm font-medium transition-all ${
-                    showAnnotations
-                      ? "border-orange-300 bg-orange-50 text-gray-800"
-                      : "border-gray-200 bg-white text-gray-500 hover:bg-orange-50"
-                  }`}
-                >
-                  {/* Track/knob switch: on/off reads at a glance, unlike a
-                      button whose pressed state you have to infer. */}
-                  <span
-                    aria-hidden="true"
-                    className={`relative inline-block h-4 w-7 shrink-0 rounded-full transition-colors ${
-                      showAnnotations ? "bg-[#BC5B01]" : "bg-gray-300"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${
-                        showAnnotations ? "left-3.5" : "left-0.5"
-                      }`}
-                    />
-                  </span>
-                  {groupMode ? "Group highlights" : "My highlights"}
-                  {highlights.length > 0 && (
-                    <span className="text-xs font-semibold text-[#BC5B01]">
-                      {highlights.length}
-                    </span>
-                  )}
-                </button>
-              )}
-
-              {post.date && (
-                <div className="flex gap-2 text-sm items-center ">
-                  <IoCalendar size={18} className="text-orange-400" />
-                  <p className="text-gray-500">{post.date}</p>
-                </div>
-              )}
-            </div>
-            <div className="p-2 sm:p-4 md:p-8 flex flex-col gap-6 sm:gap-8" ref={contentRef}>
-              {/* Content with text selection enabled - Added padding bottom for scroll space */}
+            <div className="px-4 py-8 sm:px-5">
               <div
+                ref={contentRef}
                 onMouseUp={handleTextSelection}
-                className="select-text cursor-text pb-[30vh] sm:pb-[40vh] md:pb-[50vh]"
+                className="mx-auto max-w-[620px] select-text cursor-text text-[19px] leading-[1.6] text-gray-900"
                 style={{ WebkitUserSelect: "text", WebkitTouchCallout: "default" }}
               >
                 {contentLines.map((text, index) => {
@@ -1392,11 +1330,11 @@ function BlogPage() {
                   // and anchor the scroll ref to it.
                   if (index === quoteLineIndex && quoteParts) {
                     return (
-                      <p key={index} className="mb-4">
+                      <p key={index} className="mb-5">
                         {quoteParts.before}
                         <mark
                           ref={matchedRef}
-                          className="bg-yellow-300 rounded px-0.5 animate-[pulse_1.2s_ease-in-out_2]"
+                          className="bg-yellow-200 rounded px-0.5 animate-[pulse_1.2s_ease-in-out_2]"
                         >
                           {quoteParts.text}
                         </mark>
@@ -1409,7 +1347,7 @@ function BlogPage() {
                   // keyword route, where matchedRef belongs to the first occurrence.
                   if (!keywordSource && quoteLineIndex === -1 && index === matchStart) {
                     return (
-                      <p key={index} ref={matchedRef} className="mb-4 bg-yellow-100 rounded px-0.5">
+                      <p key={index} ref={matchedRef} className="mb-5 bg-yellow-100 rounded px-0.5">
                         {renderContentWithHighlight(text)}
                       </p>
                     );
@@ -1419,30 +1357,36 @@ function BlogPage() {
               </div>
             </div>
             {chapterNav && (
-              <div className="flex justify-center border-t border-orange-100 pt-4">
-                {chapterNav}
-              </div>
+              <div className="mx-auto flex max-w-[660px] justify-center border-t border-orange-100 px-2 py-4">{chapterNav}</div>
             )}
-          </div>
-        </div>
+          </article>
 
-        {/* Floating side tab — search citations, or sibling chapters in a collection */}
-        {sidebarItems.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setCitationsOpen(true)}
-            className="fixed top-1/2 -translate-y-1/2 right-0 z-40 flex items-center gap-2 bg-white border border-gray-200 shadow-lg px-2 sm:px-3 py-3 sm:py-4 rounded-l-xl text-orange-400 hover:bg-orange-50 transition-colors"
-            aria-label={`Open ${sidebarLabel} (${sidebarItems.length})`}
-          >
-            <TbLayoutSidebarRightExpand size={20} style={{ transform: "rotate(180deg)" }} />
-            <span
-              className="text-[10px] sm:text-xs font-semibold tracking-wide text-gray-600"
-              style={{ writingMode: "vertical-rl", textOrientation: "mixed" }}
-            >
-              {sidebarLabel} ({sidebarItems.length})
-            </span>
-          </button>
-        )}
+          {user?.token && (
+            <HighlightsSidebar
+              highlights={
+                groupMode
+                  ? highlights.map((h) => ({
+                      ...h,
+                      can_edit: h.author_email === user.email,
+                      can_remove: h.author_email === user.email || groupInfo?.role === "owner",
+                    }))
+                  : highlights
+              }
+              onHighlightClick={handleHighlightClick}
+              onRemoveHighlight={handleRemoveHighlight}
+              activeHighlightId={activeHighlightId}
+              onAddToGroup={groupMode ? undefined : addHighlightToGroup}
+              onEditComment={handleEditComment}
+              title={groupMode ? "Group highlights & comments" : "My highlights & comments"}
+              docked={panelOpen}
+              onDockedChange={setPanelOpen}
+              open={notesOpen}
+              onOpenChange={setNotesOpen}
+              showInText={showAnnotations}
+              onShowInTextChange={setShowAnnotations}
+            />
+          )}
+        </div>
 
         {/* Side drawer */}
         <div
@@ -1474,7 +1418,7 @@ function BlogPage() {
               >
                 <MdClose size={22} />
               </button>
-              <h2 className="text-sm font-semibold text-gray-700">
+              <h2 className="text-[17px] font-semibold text-gray-900">
                 {sidebarLabel} ({sidebarItems.length})
               </h2>
               <div className="w-6" />
@@ -1520,34 +1464,27 @@ function BlogPage() {
                       }`}
                     >
                       <p
-                        className={`font-medium text-sm ${
-                          isActive ? "text-orange-600" : "text-gray-800"
+                        className={`font-semibold text-[17px] leading-snug ${
+                          isActive ? "text-primary" : "text-gray-800"
                         }`}
                       >
                         {chapterNum != null ? `${chapterNum}. ` : ""}
                         {c.title}
                       </p>
 
-                      <div className="flex flex-col gap-1">
-                        {c.collection && (
-                          <div className="flex gap-2 items-center text-xs text-gray-500">
-                            <IoMdList size={14} className="text-orange-400 shrink-0" />
-                            <span>
-                              {isCollectionReader ? formatCollection(c.collection) : citationSource(c)}
-                            </span>
-                          </div>
-                        )}
-                        {citationDate(c) && (
-                          <div className="flex gap-2 items-center text-xs text-gray-500">
-                            <IoCalendar size={14} className="text-orange-400 shrink-0" />
-                            <span>{citationDate(c)}</span>
-                          </div>
-                        )}
+                      <div className="flex gap-2 items-start text-base text-gray-700">
+                        <IoMdList size={16} className="mt-0.5 text-orange-400 shrink-0" />
+                        <span>
+                          {/* In a collection the chapter number already leads the title. */}
+                          {isCollectionReader
+                            ? citationLine(c, formatCollection(c.collection))
+                            : citationLine(c)}
+                        </span>
                       </div>
 
                       {recentHighlights.length > 0 && (
                         <div className="flex flex-col gap-2 pt-2 border-t border-gray-100">
-                          <p className="text-xs font-semibold text-gray-500">
+                          <p className="text-sm font-semibold text-gray-700">
                             Your highlights
                             {savedDiscourse.discourse.highlights.length > 3
                               ? ` (showing 3 of ${savedDiscourse.discourse.highlights.length})`
@@ -1555,14 +1492,14 @@ function BlogPage() {
                           </p>
                           {recentHighlights.map((h) => (
                             <div key={h.id} className="flex flex-col gap-1">
-                              <div className="bg-yellow-100 rounded px-2 py-1">
-                                <p className="text-xs text-gray-700 line-clamp-2">
+                              <div className="bg-[#FE9F4433] rounded px-2 py-1">
+                                <p className="text-[15px] text-gray-800 line-clamp-2">
                                   "{h.text.substring(0, 80)}
                                   {h.text.length > 80 ? "…" : ""}"
                                 </p>
                               </div>
                               {h.comment && (
-                                <p className="text-xs text-gray-600 pl-2 border-l-2 border-orange-300">
+                                <p className="text-[15px] text-gray-800 pl-2 border-l-2 border-orange-300">
                                   {h.comment}
                                 </p>
                               )}

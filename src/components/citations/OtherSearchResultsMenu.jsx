@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { IoCalendar, IoChevronDown } from "react-icons/io5";
+import { IoChevronDown } from "react-icons/io5";
 import { IoMdList } from "react-icons/io";
 import { MdClose, MdOutlineAutoStories } from "react-icons/md";
 import { Link } from "react-router-dom";
-import { citationDate, citationSource } from "../../helpers/citationLine";
+import { citationLine } from "../../helpers/citationLine";
 
 function OtherSearchResultsToggleButton({ isOpen, onClick, totalCount }) {
   return (
@@ -152,24 +152,16 @@ export default function OtherSearchResultsMenu({
                         : "border-orange-200/60 bg-white hover:bg-orange-50/50"
                     }`}
                   >
-                    <p className={`font-medium text-sm ${isActive ? "text-orange-600" : "text-gray-800"}`}>
+                    <p className={`font-medium text-base ${isActive ? "text-primary" : "text-gray-800"}`}>
                       {c.title}
                     </p>
 
-                    <div className="flex flex-col gap-1">
-                      {c.collection && (
-                        <div className="flex gap-2 items-center text-xs text-gray-500">
-                          <IoMdList size={14} className="text-orange-400 shrink-0" />
-                          <span>{citationSource(c)}</span>
-                        </div>
-                      )}
-                      {citationDate(c) && (
-                        <div className="flex gap-2 items-center text-xs text-gray-500">
-                          <IoCalendar size={14} className="text-orange-400 shrink-0" />
-                          <span>{citationDate(c)}</span>
-                        </div>
-                      )}
-                    </div>
+                    {citationLine(c) && (
+                      <div className="flex gap-2 items-start text-sm text-gray-700">
+                        <IoMdList size={16} className="mt-0.5 text-orange-400 shrink-0" />
+                        <span>{citationLine(c)}</span>
+                      </div>
+                    )}
 
                     {/* Highlights & comments */}
                     {recentHighlights.length > 0 && (

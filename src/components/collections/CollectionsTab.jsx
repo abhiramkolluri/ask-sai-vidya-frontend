@@ -6,15 +6,17 @@ import { getCollectionDescription } from "../../constants/collectionDescriptions
 import { useCollectionsIndex } from "./useCollections";
 import CollectionDetail from "./CollectionDetail";
 import CollectionsSearch from "./CollectionsSearch";
+import SathyaSaiSpeaksSection from "./SathyaSaiSpeaksSection";
 
 // Section order + display titles for the grouped index the backend returns.
 // The `series` bucket is expanded at render time into one section per series
-// (Summer Showers, Sai Echoes from Kodai Hills, ...) with compact year cards.
+// (Summer Showers) with compact year cards.
 const SECTIONS = [
   { key: "vahinis", title: "Vahinis" },
   { key: "sathya_sai_speaks", title: "Sathya Sai Speaks" },
+  { key: "unpublished", title: "Unpublished Discourses" },
   { key: "series", title: null },
-  { key: "chinna_katha", title: "Chinna Katha" },
+  { key: "sssio", title: "SSSIO Guidelines" },
 ];
 
 // Entries arrive sorted by (book, year), so insertion order keeps the
@@ -71,7 +73,7 @@ function SectionHeading({ title, description }) {
   );
 }
 
-function CollectionsIndex({ data, isLoading, isError, onOpen }) {
+function CollectionsIndex({ data, isLoading, isError, onOpen, sssView, onSssViewChange }) {
   if (isLoading) {
     return (
       <div className="flex justify-center py-16">
@@ -93,11 +95,23 @@ function CollectionsIndex({ data, isLoading, isError, onOpen }) {
         const entries = data.sections?.[key] || [];
         if (entries.length === 0) return null;
 
-        // Discourse series and Sathya Sai Speaks are year-organized: each
-        // book gets its own section with the description once under the
-        // header and compact year-only cards below (SSS also gets an
-        // "Undated" card for discourses without a known date).
-        if (key === "series" || key === "sathya_sai_speaks") {
+        if (key === "sathya_sai_speaks") {
+          return (
+            <SathyaSaiSpeaksSection
+              key={key}
+              description={getCollectionDescription({ book: title })}
+              volumes={data.sathya_sai_speaks_volumes}
+              years={entries}
+              view={sssView}
+              onViewChange={onSssViewChange}
+              onOpen={onOpen}
+            />
+          );
+        }
+
+        // Discourse series are year-organized: each book gets its own section
+        // with the description once under the header and compact year cards.
+        if (key === "series") {
           return groupSeriesByBook(entries).map(([book, seriesEntries]) => (
             <section key={book} className="mb-10">
               <SectionHeading
@@ -110,7 +124,7 @@ function CollectionsIndex({ data, isLoading, isError, onOpen }) {
                     key={entry.key}
                     entry={entry}
                     onOpen={onOpen}
-                    displayTitle={entry.year ? String(entry.year) : "Undated"}
+                    displayTitle={String(entry.year)}
                     compact
                   />
                 ))}
@@ -153,7 +167,12 @@ export default function CollectionsTab() {
     });
   };
 
-  const backToIndex = () => setSearchParams({ tab: "collections" });
+  // Back to the way of browsing the reader came from.
+  const backToIndex = () =>
+    setSearchParams({
+      tab: "collections",
+      ...(book === "Sathya Sai Speaks" && (year || undated) && { view: "year" }),
+    });
 
   return (
     <div className="relative isolate h-full overflow-hidden">
@@ -165,6 +184,8 @@ export default function CollectionsTab() {
             volume={volume}
             year={year}
             undated={undated}
+            volumes={data?.sathya_sai_speaks_volumes}
+            onOpen={openCollection}
             onBack={backToIndex}
           />
         ) : (
@@ -183,6 +204,7 @@ export default function CollectionsTab() {
             </div>
             <CollectionsSearch
               sections={data?.sections}
+              volumes={data?.sathya_sai_speaks_volumes}
               onOpenCollection={openCollection}
               onSearchingChange={setSearching}
             />
@@ -192,6 +214,13 @@ export default function CollectionsTab() {
                 isLoading={isLoading}
                 isError={isError}
                 onOpen={openCollection}
+                sssView={searchParams.get("view")}
+                onSssViewChange={(view) =>
+                  setSearchParams(
+                    { tab: "collections", ...(view === "year" && { view }) },
+                    { replace: true }
+                  )
+                }
               />
             )}
           </>

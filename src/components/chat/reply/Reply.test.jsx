@@ -38,6 +38,5 @@ test("a search result names its book, volume, discourse and date", () => {
     </MemoryRouter>
   );
   expect(screen.getByText("He Whom Christ Announced")).toBeInTheDocument();
-  expect(screen.getByText("Sathya Sai Speaks, Volume 11, Discourse 54")).toBeInTheDocument();
-  expect(screen.getByText("Dec 24, 1972")).toBeInTheDocument();
+  expect(screen.getByText("Sathya Sai Speaks, Volume 11, Discourse 54 (Dec 24, 1972)")).toBeInTheDocument();
 });

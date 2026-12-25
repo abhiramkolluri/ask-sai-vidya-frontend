@@ -6,17 +6,13 @@ import { useDiscourseSearchIndex } from "./useCollections";
 // norm/skeleton/matchScore moved to helpers/searchMatch so the
 // within-collection search in CollectionDetail matches identically.
 import { skeleton, matchScore } from "../../helpers/searchMatch";
+import { citationLine } from "../../helpers/citationLine";
 
 const MAX_DISCOURSE_RESULTS = 30;
 
-function discourseLabel(row) {
-  if (row.volume) return `${row.book}, Vol ${row.volume}`;
-  if (row.year && row.book !== row.collection) return `${row.book} ${row.year}`;
-  return row.collection || row.book;
-}
-
 export default function CollectionsSearch({
   sections,
+  volumes = [],
   onOpenCollection,
   onSearchingChange,
 }) {
@@ -32,8 +28,8 @@ export default function CollectionsSearch({
   const { data: indexData, isLoading } = useDiscourseSearchIndex(searching);
 
   const allCollections = useMemo(
-    () => Object.values(sections || {}).flat(),
-    [sections]
+    () => [...volumes, ...Object.values(sections || {}).flat()],
+    [sections, volumes]
   );
 
   const results = useMemo(() => {
@@ -53,7 +49,7 @@ export default function CollectionsSearch({
           matchScore(row.title, trimmed, qSkel),
           // Also match on the collection label so "summer 1976" style
           // queries surface discourses, not just the collection card.
-          matchScore(discourseLabel(row), trimmed, qSkel) - 0.5
+          matchScore(citationLine(row).replace(/\u00a0/g, " "), trimmed, qSkel) - 0.5
         ),
       }))
       .filter((r) => r.score > 0)
@@ -67,7 +63,7 @@ export default function CollectionsSearch({
   const readerLink = (row) => {
     const params = new URLSearchParams({ book: row.book });
     if (row.volume) params.set("volume", row.volume);
-    if (row.year) params.set("year", row.year);
+    else if (row.year) params.set("year", row.year);
     return `/blog/${row.id}?${params.toString()}`;
   };
 
@@ -100,7 +96,7 @@ export default function CollectionsSearch({
         <div className="mt-3 rounded-lg border border-gray-100 bg-white p-4 shadow-sm">
           {results.collections.length > 0 && (
             <div className="mb-4">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+              <p className="mb-2 text-base font-semibold text-gray-700">
                 Collections
               </p>
               <div className="flex flex-col gap-1">
@@ -110,13 +106,10 @@ export default function CollectionsSearch({
                     onClick={() => onOpenCollection(entry)}
                     className="flex items-baseline justify-between gap-3 rounded-md px-3 py-2 text-left transition-colors hover:bg-orange-50"
                   >
-                    <span
-                      className="truncate text-base text-gray-900"
-                      style={{ fontFamily: "'EB Garamond', serif" }}
-                    >
+                    <span className="text-lg font-semibold leading-snug text-gray-900">
                       {entry.title}
                     </span>
-                    <span className="shrink-0 text-xs font-medium text-[#BC5B01]">
+                    <span className="shrink-0 text-base text-primary">
                       {entry.count} discourses
                     </span>
                   </button>
@@ -125,17 +118,17 @@ export default function CollectionsSearch({
             </div>
           )}
 
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          <p className="mb-2 text-base font-semibold text-gray-700">
             Discourses
           </p>
           {isLoading && (
-            <div className="flex items-center gap-2 px-3 py-2 text-sm text-gray-500">
+            <div className="flex items-center gap-2 px-3 py-2 text-base text-gray-700">
               <FaSpinner className="animate-spin text-orange-400" size={14} />
               Loading discourse titles…
             </div>
           )}
           {!isLoading && results.discourses.length === 0 && (
-            <p className="px-3 py-2 text-sm text-gray-500">
+            <p className="px-3 py-2 text-base text-gray-700">
               {results.collections.length === 0
                 ? "No matches by title — for topic search, ask in the Questions tab."
                 : "No individual discourses match."}
@@ -146,17 +139,10 @@ export default function CollectionsSearch({
               <Link
                 key={row.id}
                 to={readerLink(row)}
-                className="flex items-baseline justify-between gap-3 rounded-md px-3 py-2 transition-colors hover:bg-orange-50"
+                className="flex flex-col rounded-md px-3 py-2 transition-colors hover:bg-orange-50"
               >
-                <span
-                  className="truncate text-base text-gray-900"
-                  style={{ fontFamily: "'EB Garamond', serif" }}
-                >
-                  {row.title}
-                </span>
-                <span className="shrink-0 text-xs text-gray-500">
-                  {discourseLabel(row)}
-                </span>
+                <span className="text-lg font-semibold leading-snug text-gray-900">{row.title}</span>
+                <span className="text-base text-gray-700">{citationLine(row)}</span>
               </Link>
             ))}
           </div>
