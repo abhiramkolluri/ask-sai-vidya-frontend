@@ -7,12 +7,15 @@ import { useDiscourseSearchIndex } from "./useCollections";
 // within-collection search in CollectionDetail matches identically.
 import { skeleton, matchScore } from "../../helpers/searchMatch";
 import { citationLine } from "../../helpers/citationLine";
+import { TopicChip } from "./TopicsSection";
 
 const MAX_DISCOURSE_RESULTS = 30;
+const MAX_TOPIC_RESULTS = 8;
 
 export default function CollectionsSearch({
   sections,
   volumes = [],
+  topics = [],
   onOpenCollection,
   onSearchingChange,
 }) {
@@ -33,7 +36,7 @@ export default function CollectionsSearch({
   );
 
   const results = useMemo(() => {
-    if (!searching) return { collections: [], discourses: [] };
+    if (!searching) return { collections: [], topics: [], discourses: [] };
     const qSkel = skeleton(trimmed);
 
     const collections = allCollections
@@ -41,6 +44,14 @@ export default function CollectionsSearch({
       .filter((r) => r.score > 0)
       .sort((a, b) => b.score - a.score)
       .map((r) => r.entry);
+
+    // By spelling only: the loose match suits long titles, not single words.
+    const matchedTopics = topics
+      .map((topic) => ({ topic, score: matchScore(topic.name, trimmed, "") }))
+      .filter((r) => r.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_TOPIC_RESULTS)
+      .map((r) => r.topic);
 
     const discourses = (indexData?.chapters || [])
       .map((row) => ({
@@ -57,8 +68,8 @@ export default function CollectionsSearch({
       .slice(0, MAX_DISCOURSE_RESULTS)
       .map((r) => r.row);
 
-    return { collections, discourses };
-  }, [searching, trimmed, allCollections, indexData]);
+    return { collections, topics: matchedTopics, discourses };
+  }, [searching, trimmed, allCollections, topics, indexData]);
 
   const readerLink = (row) => {
     const params = new URLSearchParams({ book: row.book });
@@ -78,7 +89,8 @@ export default function CollectionsSearch({
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search collections and discourses by title…"
+          placeholder="Search titles, collections and topics…"
+          aria-label="Search titles, collections and topics"
           className="w-full rounded-lg border border-gray-200 bg-white py-3 pl-11 pr-10 text-base text-gray-800 shadow-sm outline-none transition focus:border-orange-300 focus:ring-2 focus:ring-orange-100"
         />
         {searching && (
@@ -94,6 +106,16 @@ export default function CollectionsSearch({
 
       {searching && (
         <div className="mt-3 rounded-lg border border-gray-100 bg-white p-4 shadow-sm">
+          {results.topics.length > 0 && (
+            <div className="mb-4">
+              <p className="mb-2 text-base font-semibold text-gray-700">Topics</p>
+              <div className="flex flex-wrap gap-2 px-3">
+                {results.topics.map((topic) => (
+                  <TopicChip key={topic.name} topic={topic} onOpen={onOpenCollection} />
+                ))}
+              </div>
+            </div>
+          )}
           {results.collections.length > 0 && (
             <div className="mb-4">
               <p className="mb-2 text-base font-semibold text-gray-700">
@@ -129,8 +151,8 @@ export default function CollectionsSearch({
           )}
           {!isLoading && results.discourses.length === 0 && (
             <p className="px-3 py-2 text-base text-gray-700">
-              {results.collections.length === 0
-                ? "No matches by title — for topic search, ask in the Questions tab."
+              {results.collections.length === 0 && results.topics.length === 0
+                ? "No matches by title or topic. To search what the discourses say, ask in the Questions tab."
                 : "No individual discourses match."}
             </p>
           )}

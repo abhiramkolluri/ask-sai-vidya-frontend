@@ -9,6 +9,7 @@ import { collectionLabel } from "../../helpers/collectionLabel";
 // chapter_index values in the corpus are harmless.
 export default function ChapterNavBar({
   book,
+  topic,
   volume,
   year,
   undated,
@@ -16,8 +17,8 @@ export default function ChapterNavBar({
   nextChapter,
   chaptersQS,
 }) {
-  const label = collectionLabel({ book, volume, year, undated });
-  const backParams = new URLSearchParams({ tab: "collections", book });
+  const label = collectionLabel({ book, topic, volume, year, undated });
+  const backParams = new URLSearchParams({ tab: "collections", ...(topic ? { topic } : { book }) });
   if (volume) backParams.set("volume", volume);
   if (year) backParams.set("year", year);
   if (undated) backParams.set("undated", "1");

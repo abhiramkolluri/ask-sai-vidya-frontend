@@ -7,6 +7,7 @@ import { useCollectionsIndex } from "./useCollections";
 import CollectionDetail from "./CollectionDetail";
 import CollectionsSearch from "./CollectionsSearch";
 import SathyaSaiSpeaksSection from "./SathyaSaiSpeaksSection";
+import TopicsSection from "./TopicsSection";
 
 // Section order + display titles for the grouped index the backend returns.
 // The `series` bucket is expanded at render time into one section per series
@@ -91,6 +92,7 @@ function CollectionsIndex({ data, isLoading, isError, onOpen, sssView, onSssView
 
   return (
     <div className="mx-auto max-w-5xl">
+      <TopicsSection topics={data.topics} onOpen={onOpen} />
       {SECTIONS.map(({ key, title }) => {
         const entries = data.sections?.[key] || [];
         if (entries.length === 0) return null;
@@ -151,6 +153,7 @@ function CollectionsIndex({ data, isLoading, isError, onOpen, sssView, onSssView
 export default function CollectionsTab() {
   const [searchParams, setSearchParams] = useSearchParams();
   const book = searchParams.get("book");
+  const topic = searchParams.get("topic");
   const volume = searchParams.get("volume");
   const year = searchParams.get("year");
   const undated = searchParams.get("undated") === "1";
@@ -160,7 +163,7 @@ export default function CollectionsTab() {
   const openCollection = (entry) => {
     setSearchParams({
       tab: "collections",
-      book: entry.book,
+      ...(entry.topic ? { topic: entry.topic } : { book: entry.book }),
       ...(entry.volume != null && { volume: String(entry.volume) }),
       ...(entry.year != null && { year: String(entry.year) }),
       ...(entry.undated && { undated: "1" }),
@@ -178,9 +181,10 @@ export default function CollectionsTab() {
     <div className="relative isolate h-full overflow-hidden">
       <DecorativeBackground />
       <div className="h-full overflow-y-auto px-6 py-6">
-        {book ? (
+        {book || topic ? (
           <CollectionDetail
             book={book}
+            topic={book ? null : topic}
             volume={volume}
             year={year}
             undated={undated}
@@ -205,6 +209,7 @@ export default function CollectionsTab() {
             <CollectionsSearch
               sections={data?.sections}
               volumes={data?.sathya_sai_speaks_volumes}
+              topics={data?.topics}
               onOpenCollection={openCollection}
               onSearchingChange={setSearching}
             />

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { FaSpinner } from "react-icons/fa";
 import { GoArrowUpRight } from "react-icons/go";
@@ -8,6 +8,9 @@ import { formatCollection } from "../../helpers/formatCollection";
 import { useSavedDiscourses } from "../../contexts/SavedDiscoursesContext";
 import { MdGroupAdd } from "react-icons/md";
 import { useStudyGroups, discoursePayload } from "../../contexts/StudyGroupsContext";
+import { useAuth } from "../../contexts/AuthContext";
+import ExportDialog from "../export/ExportDialog";
+import { MAX_EXPORT, sourcesFromSaved } from "../export/useExport";
 
 // Question-context strings that are placeholders rather than real questions.
 const HIDDEN_CONTEXTS = new Set([
@@ -69,7 +72,7 @@ function Highlights({ highlights }) {
 
 // ─── Saved discourse card ───────────────────────────────────────────────────────
 
-function SavedDiscourseCard({ saved, onRemove }) {
+function SavedDiscourseCard({ saved, onRemove, selected, onToggleSelect }) {
   const { discourse, question_context, saved_at } = saved;
   const { openAddToGroup } = useStudyGroups();
 
@@ -82,6 +85,13 @@ function SavedDiscourseCard({ saved, onRemove }) {
   return (
     <div className="rounded-xl border border-gray-100 bg-white p-4 sm:p-6 shadow-sm transition hover:border-orange-200 hover:shadow-md">
       <div className="flex items-start justify-between gap-3 sm:gap-4">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={() => onToggleSelect(saved.id)}
+          aria-label={`Select ${discTitle}`}
+          className="mt-1.5 h-5 w-5 shrink-0 cursor-pointer accent-[#BC5B01]"
+        />
         <div className="min-w-0 flex-1">
           <h2 className="text-lg sm:text-xl font-bold text-gray-900 break-words">{discTitle}</h2>
           {discSource && (
@@ -154,6 +164,19 @@ function SavedDiscourseCard({ saved, onRemove }) {
 export default function BrowseTab() {
   const { savedDiscourses, loadingSaved, unsaveDiscourse } =
     useSavedDiscourses();
+  const { user } = useAuth();
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [showExport, setShowExport] = useState(false);
+
+  const toggleSelect = (id) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  // Nothing ticked means the most recent ones; the list is newest first.
+  const selected = savedDiscourses.filter((s) => selectedIds.has(s.id));
+  const exportItems = (selected.length ? selected : savedDiscourses).slice(0, MAX_EXPORT);
 
   return (
     <div className="relative isolate h-full overflow-hidden">
@@ -189,16 +212,44 @@ export default function BrowseTab() {
 
       {!loadingSaved && savedDiscourses.length > 0 && (
         <div className="mx-auto flex max-w-3xl flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-base text-gray-700">
+              {selected.length
+                ? `${selected.length} selected${selected.length > MAX_EXPORT ? ` (the first ${MAX_EXPORT} will be used)` : ""}`
+                : savedDiscourses.length <= MAX_EXPORT
+                ? "Uses all of them, or only the ones you tick."
+                : `Uses the latest ${MAX_EXPORT}, or only the ones you tick.`}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowExport(true)}
+              disabled={!user?.token}
+              className="rounded-lg bg-primary px-4 py-2 text-base font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50"
+            >
+              Create slides or a document
+            </button>
+          </div>
           {savedDiscourses.map((saved) => (
             <SavedDiscourseCard
               key={saved.id}
               saved={saved}
               onRemove={unsaveDiscourse}
+              selected={selectedIds.has(saved.id)}
+              onToggleSelect={toggleSelect}
             />
           ))}
         </div>
       )}
       </div>
+      {showExport && (
+        <ExportDialog
+          open
+          onClose={() => setShowExport(false)}
+          sources={sourcesFromSaved(exportItems)}
+          token={user?.token}
+          sourceLabel={`From ${exportItems.length} saved discourse${exportItems.length === 1 ? "" : "s"} and your highlights`}
+        />
+      )}
     </div>
   );
 }

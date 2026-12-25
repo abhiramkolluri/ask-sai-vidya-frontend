@@ -6,6 +6,7 @@ import { getCollectionDescription } from "../../constants/collectionDescriptions
 import { useCollectionChapters, useScopedCollectionSearch } from "./useCollections";
 import { skeleton, matchScore } from "../../helpers/searchMatch";
 import { collectionLabel, yearRange } from "../../helpers/collectionLabel";
+import { citationLine } from "../../helpers/citationLine";
 
 // Debounce before the full-text request fires. Title matches are filtered from
 // already-loaded data and render on every keystroke regardless, so the box
@@ -20,14 +21,14 @@ const isSameDiscourse = (a, b) =>
   a && a.chapter_index != null && a.chapter_index === b.chapter_index && (!a.date || !b.date || a.date === b.date);
 
 // `showVolume` is for lists that mix volumes, where a number alone says nothing.
-function ChapterRow({ chapter, previous, readerQS, quote, showVolume, numbered }) {
+function ChapterRow({ chapter, previous, readerQS, quote, showVolume, numbered, fullCitation }) {
   const repeat = !showVolume && isSameDiscourse(previous, chapter);
   const number = chapter.chapter_index != null ? chapter.chapter_index + 1 : null;
   const position =
     showVolume && chapter.volume
       ? [`Volume ${chapter.volume}`, number && `Discourse ${number}`].filter(Boolean).join(", ")
       : null;
-  const meta = [position, chapter.date, chapter.location, chapter.occasion].filter(Boolean).join(" · ");
+  const meta = fullCitation ? citationLine(chapter) : [position, chapter.date, chapter.location, chapter.occasion].filter(Boolean).join(" · ");
   return (
     <li className={repeat ? "" : "border-t border-orange-100 first:border-t-0"}>
       <Link
@@ -84,21 +85,22 @@ function VolumeLinks({ volumes, volume, onOpen }) {
   );
 }
 
-export default function CollectionDetail({ book, volume, year, undated, volumes = [], onOpen, onBack }) {
+export default function CollectionDetail({ book, topic, volume, year, undated, volumes = [], onOpen, onBack }) {
   const { data, isLoading, isError } = useCollectionChapters(
     book,
     volume,
     year,
-    undated
+    undated,
+    topic
   );
-  const label = collectionLabel({ book, volume, year, undated });
+  const label = collectionLabel({ book, topic, volume, year, undated });
   // A volume's years say more here than the series description again.
   const inVolume = book === SSS && Boolean(volume);
-  const showVolume = book === SSS && !volume;
+  const showVolume = Boolean(topic) || (book === SSS && !volume);
   // Unnumbered collections get no empty number column.
   const numbered = !showVolume && Boolean(data?.chapters?.some((c) => c.chapter_index != null));
   const years = inVolume ? yearRange(volumes.find((v) => String(v.volume) === volume) || {}) : "";
-  const description = inVolume ? "" : getCollectionDescription({ book });
+  const description = inVolume || topic ? "" : getCollectionDescription({ book });
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -115,9 +117,9 @@ export default function CollectionDetail({ book, volume, year, undated, volumes 
   useEffect(() => {
     setQuery("");
     setDebounced("");
-  }, [book, volume, year, undated]);
+  }, [book, topic, volume, year, undated]);
 
-  const scoped = useScopedCollectionSearch(debounced, { book, volume, year });
+  const scoped = useScopedCollectionSearch(debounced, { book, topic, volume, year });
 
   // Title matches come from data already in memory, so they appear on the very
   // first keystroke — before the full-text request has even been sent.
@@ -148,6 +150,8 @@ export default function CollectionDetail({ book, volume, year, undated, volumes 
           chapter: {
             id: r._id,
             title: known.title,
+            book: known.book,
+            collection: known.collection,
             volume: known.volume,
             chapter_index: known.chapter_index,
             date: known.date,
@@ -163,7 +167,7 @@ export default function CollectionDetail({ book, volume, year, undated, volumes 
 
   // Carried into the reader so Blog.jsx can render prev/next chapter
   // navigation and survive refresh (query params, not router state).
-  const readerParams = new URLSearchParams({ book });
+  const readerParams = new URLSearchParams(topic ? { topic } : { book });
   if (volume) readerParams.set("volume", volume);
   if (year) readerParams.set("year", year);
   if (undated) readerParams.set("undated", "1");
@@ -184,6 +188,7 @@ export default function CollectionDetail({ book, volume, year, undated, volumes 
       </div>
 
       <div className="mb-6">
+        {topic && <p className="text-base font-semibold text-primary">Topic</p>}
         <h1 className="text-[30px] font-bold leading-tight text-gray-900 lg:text-[38px]">{label}</h1>
         {description && (
           <p className="mt-2 text-[17px] leading-relaxed text-gray-700">
@@ -207,7 +212,7 @@ export default function CollectionDetail({ book, volume, year, undated, volumes 
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={`Search within ${volume ? `Volume ${volume}` : book}…`}
+          placeholder={`Search within ${volume ? `Volume ${volume}` : topic || book}…`}
           aria-label={`Search within ${label}`}
           className="w-full rounded-lg border border-gray-200 bg-white py-2.5 pl-10 pr-10 text-base text-gray-800 shadow-sm outline-none transition focus:border-orange-300 focus:ring-2 focus:ring-orange-100"
         />
@@ -242,7 +247,7 @@ export default function CollectionDetail({ book, volume, year, undated, volumes 
                 key={chapter.id}
                 chapter={chapter}
                 previous={data.chapters[i - 1]}
-                readerQS={readerQS} showVolume={showVolume} numbered={numbered}
+                readerQS={readerQS} showVolume={showVolume} numbered={numbered} fullCitation={Boolean(topic)}
               />
             ))}
           </ChapterList>
@@ -252,7 +257,7 @@ export default function CollectionDetail({ book, volume, year, undated, volumes 
       {data && searching && (
         <div className="flex flex-col gap-2 pb-10">
           <p className="flex items-center gap-2 text-base text-gray-700">
-            {resultCount} {resultCount === 1 ? "match" : "matches"} in this collection
+            {resultCount} {resultCount === 1 ? "match" : "matches"} in {topic ? "this topic" : "this collection"}
             {scoped.isFetching && (
               <FaSpinner className="animate-spin text-orange-400" size={12} />
             )}
@@ -261,10 +266,10 @@ export default function CollectionDetail({ book, volume, year, undated, volumes 
           {resultCount > 0 && (
             <ChapterList>
               {titleMatches.map((chapter) => (
-                <ChapterRow key={chapter.id} chapter={chapter} readerQS={readerQS} showVolume={showVolume} numbered={numbered} />
+                <ChapterRow key={chapter.id} chapter={chapter} readerQS={readerQS} showVolume={showVolume} numbered={numbered} fullCitation={Boolean(topic)} />
               ))}
               {bodyMatches.map(({ chapter, quote }) => (
-                <ChapterRow key={chapter.id} chapter={chapter} readerQS={readerQS} showVolume={showVolume} numbered={numbered} quote={quote} />
+                <ChapterRow key={chapter.id} chapter={chapter} readerQS={readerQS} showVolume={showVolume} numbered={numbered} fullCitation={Boolean(topic)} quote={quote} />
               ))}
             </ChapterList>
           )}
